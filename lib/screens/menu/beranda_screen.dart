@@ -783,7 +783,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 14,
                                 mainAxisSpacing: 14,
-                                childAspectRatio: 0.72,
+                                childAspectRatio: 0.65,
                               ),
                           itemCount: isSearching
                               ? filteredItems.length

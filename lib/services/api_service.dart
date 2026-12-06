@@ -2,7 +2,25 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/constants/api_config.dart';
+import '../data/models/checkout_slot.dart';
 import 'notification_service.dart';
+
+class ApiException implements Exception {
+  final int? statusCode;
+  final String? errorCode;
+  final String message;
+
+  const ApiException({
+    this.statusCode,
+    this.errorCode,
+    required this.message,
+  });
+
+  bool get isCheckoutWindowClosed => errorCode == 'CHECKOUT_WINDOW_CLOSED';
+
+  @override
+  String toString() => message;
+}
 
 class ApiService {
   ApiService._();
@@ -161,10 +179,97 @@ class ApiService {
   // ===========================================================================
   // 3. ORDERS (Pesanan & Checkout)
   // ===========================================================================
+  Future<CheckoutSlotsResponse> fetchCheckoutSlots({String? authToken}) async {
+    for (final baseStr in ApiConfig.candidateCheckoutSlotsUrls) {
+      try {
+        final uri = Uri.parse(baseStr);
+        final headers = <String, String>{
+          'Accept': 'application/json',
+          if (authToken != null && authToken.trim().isNotEmpty)
+            'Authorization': 'Bearer ${authToken.trim()}',
+        };
+        final response = await http
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 5));
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          if (data is Map<String, dynamic>) {
+            return CheckoutSlotsResponse.parse(data);
+          }
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[ApiService] fetchCheckoutSlots error on $baseStr: $e');
+        }
+      }
+    }
+    return CheckoutSlotsResponse.fallbackFromWibNow(fromBackend: false);
+  }
+
   Future<Map<String, dynamic>?> createOrder(
-    Map<String, dynamic> orderData,
-  ) async {
-    return await _post(ApiConfig.candidateOrdersUrls, orderData);
+    Map<String, dynamic> orderData, {
+    String? authToken,
+  }) async {
+    final payload = Map<String, dynamic>.from(orderData);
+    final batch = CheckoutSlot.normalizeBatch(
+      payload['delivery_batch']?.toString(),
+    );
+    payload['delivery_batch'] ??= batch;
+    payload['delivery_schedule'] ??=
+        batch == 'Sore/Malam' ? '18:00 - 19:30 WIB' : '11:30 - 13:00 WIB';
+
+    final bodyJson = jsonEncode(payload);
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (authToken != null && authToken.trim().isNotEmpty)
+        'Authorization': 'Bearer ${authToken.trim()}',
+    };
+
+    for (final baseStr in ApiConfig.candidateOrdersUrls) {
+      try {
+        final url = Uri.parse(baseStr);
+        final response = await http
+            .post(url, headers: headers, body: bodyJson)
+            .timeout(const Duration(seconds: 8));
+
+        Map<String, dynamic>? decoded;
+        if (response.bodyBytes.isNotEmpty) {
+          final raw = jsonDecode(utf8.decode(response.bodyBytes));
+          if (raw is Map<String, dynamic>) {
+            decoded = raw;
+          }
+        }
+
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return decoded;
+        }
+
+        if (decoded != null) {
+          final errCode = decoded['code']?.toString();
+          final errMessage = decoded['message']?.toString();
+          if (errCode != null ||
+              (errMessage != null && errMessage.trim().isNotEmpty)) {
+            throw ApiException(
+              statusCode: response.statusCode,
+              errorCode: errCode,
+              message: (errMessage != null && errMessage.trim().isNotEmpty)
+                  ? errMessage
+                  : 'Gagal membuat pesanan (${response.statusCode}).',
+            );
+          }
+        }
+      } on ApiException {
+        rethrow;
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[ApiService] createOrder error on $baseStr: $e');
+        }
+      }
+    }
+    return null;
   }
 
   Future<List<Map<String, dynamic>>> fetchOrders({

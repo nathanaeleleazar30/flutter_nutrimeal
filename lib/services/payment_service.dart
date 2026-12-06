@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../core/constants/api_config.dart';
+import '../data/models/checkout_slot.dart';
 import '../data/models/qris_payment.dart';
 
 class PaymentApiException implements Exception {
@@ -26,6 +27,7 @@ class PaymentApiException implements Exception {
   bool get isProcessing => errorCode == 'PAYMENT_PROCESSING';
   bool get isIdempotencyMismatch => errorCode == 'IDEMPOTENCY_MISMATCH';
   bool get isClosed => errorCode == 'PAYMENT_CLOSED';
+  bool get isCheckoutWindowClosed => errorCode == 'CHECKOUT_WINDOW_CLOSED';
 
   @override
   String toString() => message;
@@ -45,6 +47,29 @@ class PaymentService {
     'Accept': 'application/json',
     'Authorization': 'Bearer $authToken',
   };
+
+  Future<CheckoutSlotsResponse> fetchCheckoutSlots({String? authToken}) async {
+    try {
+      final uri = Uri.parse(ApiConfig.checkoutSlotsUrl);
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        if (authToken != null && authToken.trim().isNotEmpty)
+          'Authorization': 'Bearer ${authToken.trim()}',
+      };
+      final response = await _client.get(uri, headers: headers).timeout(timeout);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          response.bodyBytes.isNotEmpty) {
+        final raw = jsonDecode(utf8.decode(response.bodyBytes));
+        if (raw is Map<String, dynamic>) {
+          return CheckoutSlotsResponse.parse(raw);
+        }
+      }
+    } catch (_) {
+      // Fallback ke perhitungan lokal WIB jika endpoint belum merespons
+    }
+    return CheckoutSlotsResponse.fallbackFromWibNow(fromBackend: false);
+  }
 
   Future<PaymentQuote> fetchQuote({
     required String authToken,
@@ -240,9 +265,9 @@ class PaymentService {
     }
 
     Map<String, dynamic> decoded = const {};
-    if (response.body.isNotEmpty) {
+    if (response.bodyBytes.isNotEmpty) {
       try {
-        final raw = jsonDecode(response.body);
+        final raw = jsonDecode(utf8.decode(response.bodyBytes));
         if (raw is Map<String, dynamic>) {
           decoded = raw;
         }

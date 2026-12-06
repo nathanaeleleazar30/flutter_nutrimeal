@@ -10,7 +10,7 @@ class ApiConfig {
 
   /// IP Wi-Fi komputer host saat ini — sesuaikan dengan IP lokal laptop/PC
   /// Ganti ini dengan IP Wi-Fi laptop/PC Anda jika menggunakan HP fisik
-  static const String hostLanIp = '172.16.3.250';
+  static const String hostLanIp = '172.16.30.242';
 
   /// URL Produksi Backend (bisa disetel via build flag: --dart-define=API_URL=https://api.domain.com)
   static const String productionApiUrl = String.fromEnvironment('API_URL');
@@ -123,6 +123,11 @@ class ApiConfig {
   /// Daftar URL alternatif backend untuk Orders (/api/orders)
   static List<String> get candidateOrdersUrls =>
       _buildCandidates('/api/orders');
+
+  /// Daftar URL alternatif backend untuk Status Slot Waktu Checkout (/api/orders/checkout-slots)
+  static String get checkoutSlotsUrl => '$baseUrl/api/orders/checkout-slots';
+  static List<String> get candidateCheckoutSlotsUrls =>
+      _buildCandidates('/api/orders/checkout-slots');
 
   /// Daftar URL alternatif backend untuk Vouchers (/api/vouchers)
   static List<String> get candidateVouchersUrls =>

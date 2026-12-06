@@ -272,6 +272,20 @@ void main() {
     expect(find.text('Galeri Menu'), findsOneWidget);
     expect(find.text('Semua'), findsOneWidget);
     expect(find.text('Ayam'), findsOneWidget);
+    for (final d in ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']) {
+      expect(find.text(d), findsOneWidget);
+    }
+    expect(find.text('Sabtu'), findsNothing);
+    expect(find.text('Minggu'), findsNothing);
+    expect(MenuItem.matchesScheduleForDay('Setiap Hari', 'Rabu'), isTrue);
+    expect(
+      MenuItem.matchesScheduleForDay('Setiap Hari Senin', 'Rabu'),
+      isFalse,
+    );
+    expect(
+      MenuItem.matchesScheduleForDay('Setiap Hari Senin', 'Senin'),
+      isTrue,
+    );
 
     // Test Menu Detail Screen
     await tester.pumpWidget(

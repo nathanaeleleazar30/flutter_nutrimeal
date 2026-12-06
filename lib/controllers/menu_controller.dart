@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../core/constants/api_config.dart';
 import '../data/local/preferences/preferences_service.dart';
 import '../data/models/ai_planner_models.dart';
+import '../data/models/checkout_slot.dart';
 import '../data/models/qris_payment.dart';
 import '../data/repositories/meal_repository.dart';
 import '../data/schedule_data.dart';
@@ -106,7 +107,7 @@ class MenuItem {
       deliveryTime:
           json['delivery_time']?.toString() ??
           json['deliveryTime']?.toString() ??
-          '12:00 - 13:00 WIB',
+          '11:30 - 13:00 WIB',
       nutrition: NutritionInfo(
         calories: cal,
         protein: json['protein']?.toString() ?? '30g',
@@ -114,6 +115,77 @@ class MenuItem {
         carbs: json['carbs']?.toString() ?? '45g',
       ),
     );
+  }
+
+  bool get isDinnerDelivery {
+    final lower = deliveryTime.toLowerCase();
+    return (lower.contains('malam') ||
+            lower.contains('sore') ||
+            lower.contains('dinner') ||
+            lower.contains('18:') ||
+            lower.contains('19:') ||
+            lower.contains('20:')) &&
+        !isBothSessionsDelivery;
+  }
+
+  bool get isBothSessionsDelivery {
+    final lower = deliveryTime.toLowerCase();
+    final hasLunch =
+        lower.contains('siang') ||
+        lower.contains('pagi') ||
+        lower.contains('lunch') ||
+        lower.contains('11:') ||
+        lower.contains('12:');
+    final hasDinner =
+        lower.contains('malam') ||
+        lower.contains('sore') ||
+        lower.contains('dinner') ||
+        lower.contains('18:') ||
+        lower.contains('19:');
+    return (hasLunch && hasDinner) || lower.contains('semua sesi');
+  }
+
+  String get deliverySessionLabel {
+    if (isBothSessionsDelivery) return 'Siang & Malam';
+    if (isDinnerDelivery) return 'Makan Malam';
+    return 'Makan Siang';
+  }
+
+  String get deliverySessionDetail {
+    if (isBothSessionsDelivery) {
+      return 'Makan Siang (00:00–12:00 WIB) & Makan Malam (13:00–18:30 WIB)';
+    }
+    if (isDinnerDelivery) {
+      return 'Makan Malam • Checkout 13:00–18:30 WIB ($deliveryTime)';
+    }
+    return 'Makan Siang • Checkout 00:00–12:00 WIB ($deliveryTime)';
+  }
+
+  static bool matchesScheduleForDay(String schedule, String targetDay) {
+    final sch = schedule.trim().toLowerCase();
+    final day = targetDay.trim().toLowerCase();
+    if (day.isEmpty) return true;
+
+    const weekdays = [
+      'senin',
+      'selasa',
+      'rabu',
+      'kamis',
+      'jumat',
+      'sabtu',
+      'minggu',
+    ];
+    final mentionsSpecificDay = weekdays.any((w) => sch.contains(w));
+    if (mentionsSpecificDay) {
+      return sch.contains(day);
+    }
+
+    return sch.isEmpty ||
+        sch.contains('setiap hari') ||
+        sch.contains('senin - jumat') ||
+        sch.contains('senin-jumat') ||
+        sch.contains('senin s/d jumat') ||
+        sch.contains('weekday');
   }
 }
 
@@ -351,6 +423,7 @@ class NutriMealMenuController extends ChangeNotifier {
       if (success) {
         _lastSyncUtcMillis = await _prefsService.getLastCacheSyncUtcMillis();
         _menuError = null;
+        await fetchMenusByDay(_selectedMenuDay, silent: true);
       } else {
         if (_menuItems.isEmpty) {
           _menuError =
@@ -402,6 +475,60 @@ class NutriMealMenuController extends ChangeNotifier {
   void selectCateringDay(int index) {
     _selectedCateringDayIndex = index;
     notifyListeners();
+  }
+
+  // Selected Menu Day filter (Senin - Jumat)
+  static const List<String> menuWeekDays = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+  ];
+
+  static String defaultActiveWeekday({DateTime? now}) {
+    final dt = now ?? DateTime.now();
+    if (dt.weekday >= 1 && dt.weekday <= 5) {
+      return menuWeekDays[dt.weekday - 1];
+    }
+    return 'Senin';
+  }
+
+  String _selectedMenuDay = defaultActiveWeekday();
+  String get selectedMenuDay => _selectedMenuDay;
+
+  final Map<String, List<MenuItem>> _mealsByDay = {};
+  bool _isLoadingDayMenu = false;
+  bool get isLoadingDayMenu => _isLoadingDayMenu;
+
+  Future<void> selectMenuDay(String day) async {
+    if (!menuWeekDays.contains(day)) return;
+    _selectedMenuDay = day;
+    notifyListeners();
+    await fetchMenusByDay(day);
+  }
+
+  Future<void> fetchMenusByDay(String day, {bool silent = false}) async {
+    if (!menuWeekDays.contains(day)) return;
+    if (!silent) {
+      _isLoadingDayMenu = true;
+      notifyListeners();
+    }
+    try {
+      final fetched = await _mealRepository.fetchMealsByDay(day);
+      if (fetched != null) {
+        _mealsByDay[day] = fetched;
+        _syncDynamicCategories(fetched);
+        _isOffline = false;
+      }
+    } catch (e) {
+      debugPrint('[MenuController] Error fetchMenusByDay($day): $e');
+    } finally {
+      if (!silent) {
+        _isLoadingDayMenu = false;
+      }
+      notifyListeners();
+    }
   }
 
   // Selected Category filter
@@ -614,8 +741,8 @@ class NutriMealMenuController extends ChangeNotifier {
       description:
           'Ayam panggang dengan bumbu khas Bali autentik, harum rempah, dan sambal matah segar.',
       tags: ['Ayam Bakar', 'Bumbu Bali', 'Mentimun', 'Kemangi'],
-      schedule: 'Setiap Hari Sabtu',
-      deliveryTime: '12:00 - 13:00 WIB',
+      schedule: 'Setiap Hari',
+      deliveryTime: '18:00 - 19:30 WIB',
       nutrition: NutritionInfo(
         calories: 450,
         protein: '36gram',
@@ -645,7 +772,12 @@ class NutriMealMenuController extends ChangeNotifier {
   }
 
   List<MenuItem> get filteredMenuItems {
-    return _menuItems.where((item) {
+    final sourceItems = _mealsByDay[_selectedMenuDay] ?? _menuItems;
+    return sourceItems.where((item) {
+      final matchesDay = MenuItem.matchesScheduleForDay(
+        item.schedule,
+        _selectedMenuDay,
+      );
       final matchesCategory =
           _selectedCategory == 'Semua' ||
           item.category.toLowerCase() == _selectedCategory.toLowerCase();
@@ -653,7 +785,7 @@ class NutriMealMenuController extends ChangeNotifier {
           _searchQuery.isEmpty ||
           item.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           item.description.toLowerCase().contains(_searchQuery.toLowerCase());
-      return matchesCategory && matchesQuery;
+      return matchesDay && matchesCategory && matchesQuery;
     }).toList();
   }
 
@@ -743,16 +875,20 @@ class NutriMealMenuController extends ChangeNotifier {
 
   void clearCart() {
     _cartItems.clear();
-    _voucherCode = null;
-    _voucherDiscount = 0;
+    _shippingVoucherCode = null;
+    _shippingVoucherDiscount = 0;
+    _menuVoucherCode = null;
+    _menuVoucherDiscount = 0;
     notifyListeners();
   }
 
   void resetToDemoCart() {
     _cartItems.clear();
     _initDefaultCart();
-    _voucherCode = null;
-    _voucherDiscount = 0;
+    _shippingVoucherCode = null;
+    _shippingVoucherDiscount = 0;
+    _menuVoucherCode = null;
+    _menuVoucherDiscount = 0;
     notifyListeners();
   }
 
@@ -773,11 +909,60 @@ class NutriMealMenuController extends ChangeNotifier {
 
   int get shippingFee => _cartItems.isEmpty ? 0 : 10000;
 
-  String? _voucherCode;
-  String? get voucherCode => _voucherCode;
+  String? _shippingVoucherCode;
+  String? get shippingVoucherCode => _shippingVoucherCode;
 
-  int _voucherDiscount = 0;
-  int get voucherDiscount => _voucherDiscount;
+  int _shippingVoucherDiscount = 0;
+  int get shippingVoucherDiscount => _shippingVoucherDiscount;
+
+  String? _menuVoucherCode;
+  String? get menuVoucherCode => _menuVoucherCode;
+
+  int _menuVoucherDiscount = 0;
+  int get menuVoucherDiscount => _menuVoucherDiscount;
+
+  String? get voucherCode {
+    final codes = <String>[
+      if (_shippingVoucherCode != null && _shippingVoucherCode!.isNotEmpty)
+        _shippingVoucherCode!,
+      if (_menuVoucherCode != null && _menuVoucherCode!.isNotEmpty)
+        _menuVoucherCode!,
+    ];
+    return codes.isEmpty ? null : codes.join(', ');
+  }
+
+  int get voucherDiscount => _shippingVoucherDiscount + _menuVoucherDiscount;
+
+  static bool isShippingVoucher(Map<String, dynamic> voucher) {
+    final categoryTag =
+        (voucher['category_tag'] ?? '').toString().toLowerCase();
+    final type = (voucher['discount_type'] ?? '').toString().toLowerCase();
+    return categoryTag.contains('ongkir') ||
+        categoryTag.contains('shipping') ||
+        type == 'free_shipping';
+  }
+
+  int _calculateDiscountForVoucher(Map<String, dynamic> voucher) {
+    final type = voucher['discount_type']?.toString().toLowerCase();
+    final val = int.tryParse('${voucher['discount_value']}') ?? 0;
+    final maxDisc = int.tryParse('${voucher['max_discount']}');
+
+    if (type == 'free_shipping' || isShippingVoucher(voucher)) {
+      if (type == 'percent') {
+        var d = (shippingFee * (val / 100.0)).round();
+        if (maxDisc != null && maxDisc > 0 && d > maxDisc) d = maxDisc;
+        return d < shippingFee ? d : shippingFee;
+      }
+      return val > 0 ? (shippingFee < val ? shippingFee : val) : shippingFee;
+    } else if (type == 'percent') {
+      var d = (subtotal * (val / 100.0)).round();
+      if (maxDisc != null && maxDisc > 0 && d > maxDisc) {
+        d = maxDisc;
+      }
+      return d;
+    }
+    return val;
+  }
 
   bool applyVoucherData(Map<String, dynamic> voucher) {
     final minSpend = int.tryParse('${voucher['min_spend']}') ?? 0;
@@ -785,26 +970,49 @@ class NutriMealMenuController extends ChangeNotifier {
       return false;
     }
     final code = (voucher['code'] ?? '').toString().toUpperCase();
-    final type = voucher['discount_type']?.toString().toLowerCase();
-    final val = int.tryParse('${voucher['discount_value']}') ?? 0;
-    final maxDisc = int.tryParse('${voucher['max_discount']}');
+    final calculatedDiscount = _calculateDiscountForVoucher(voucher);
 
-    int calculatedDiscount = 0;
-    if (type == 'percent') {
-      calculatedDiscount = (subtotal * (val / 100.0)).round();
-      if (maxDisc != null && maxDisc > 0 && calculatedDiscount > maxDisc) {
-        calculatedDiscount = maxDisc;
-      }
-    } else if (type == 'free_shipping') {
-      calculatedDiscount = val > 0
-          ? (shippingFee < val ? shippingFee : val)
-          : shippingFee;
+    if (isShippingVoucher(voucher)) {
+      _shippingVoucherCode = code;
+      _shippingVoucherDiscount = calculatedDiscount;
     } else {
-      calculatedDiscount = val;
+      _menuVoucherCode = code;
+      _menuVoucherDiscount = calculatedDiscount;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  bool applySelectedVouchers({
+    Map<String, dynamic>? shippingVoucher,
+    Map<String, dynamic>? menuVoucher,
+  }) {
+    if (shippingVoucher != null) {
+      final minSpend = int.tryParse('${shippingVoucher['min_spend']}') ?? 0;
+      if (subtotal < minSpend) return false;
+    }
+    if (menuVoucher != null) {
+      final minSpend = int.tryParse('${menuVoucher['min_spend']}') ?? 0;
+      if (subtotal < minSpend) return false;
     }
 
-    _voucherCode = code;
-    _voucherDiscount = calculatedDiscount;
+    if (shippingVoucher != null) {
+      _shippingVoucherCode =
+          (shippingVoucher['code'] ?? '').toString().toUpperCase();
+      _shippingVoucherDiscount = _calculateDiscountForVoucher(shippingVoucher);
+    } else {
+      _shippingVoucherCode = null;
+      _shippingVoucherDiscount = 0;
+    }
+
+    if (menuVoucher != null) {
+      _menuVoucherCode = (menuVoucher['code'] ?? '').toString().toUpperCase();
+      _menuVoucherDiscount = _calculateDiscountForVoucher(menuVoucher);
+    } else {
+      _menuVoucherCode = null;
+      _menuVoucherDiscount = 0;
+    }
+
     notifyListeners();
     return true;
   }
@@ -812,13 +1020,13 @@ class NutriMealMenuController extends ChangeNotifier {
   bool applyVoucher(String code) {
     final cleanCode = code.trim().toUpperCase();
     if (cleanCode == 'NUTRIHEMAT' || cleanCode == 'NUTRISEHAT') {
-      _voucherCode = cleanCode;
-      _voucherDiscount = 10000;
+      _menuVoucherCode = cleanCode;
+      _menuVoucherDiscount = 10000;
       notifyListeners();
       return true;
     } else if (cleanCode == 'DISKON10') {
-      _voucherCode = cleanCode;
-      _voucherDiscount = (subtotal * 0.10).round();
+      _menuVoucherCode = cleanCode;
+      _menuVoucherDiscount = (subtotal * 0.10).round();
       notifyListeners();
       return true;
     }
@@ -826,14 +1034,56 @@ class NutriMealMenuController extends ChangeNotifier {
   }
 
   void removeVoucher() {
-    _voucherCode = null;
-    _voucherDiscount = 0;
+    _shippingVoucherCode = null;
+    _shippingVoucherDiscount = 0;
+    _menuVoucherCode = null;
+    _menuVoucherDiscount = 0;
     notifyListeners();
+  }
+
+  String _selectedDeliveryBatch = 'Pagi/Siang';
+  String get selectedDeliveryBatch => _selectedDeliveryBatch;
+
+  String _selectedDeliverySchedule = '11:30 - 13:00 WIB';
+  String get selectedDeliverySchedule => _selectedDeliverySchedule;
+
+  void selectDeliverySlot({required String batch, String? schedule}) {
+    final normalized = CheckoutSlot.normalizeBatch(batch);
+    final resolvedSchedule = (schedule != null && schedule.trim().isNotEmpty)
+        ? schedule.trim()
+        : (normalized == 'Sore/Malam'
+              ? '18:00 - 19:30 WIB'
+              : '11:30 - 13:00 WIB');
+    if (_selectedDeliveryBatch == normalized &&
+        _selectedDeliverySchedule == resolvedSchedule) {
+      return;
+    }
+    _selectedDeliveryBatch = normalized;
+    _selectedDeliverySchedule = resolvedSchedule;
+    notifyListeners();
+  }
+
+  void syncSelectedDeliverySlot(CheckoutSlotsResponse response) {
+    final current = response.findByBatch(_selectedDeliveryBatch);
+    if (current != null && current.isOpen) {
+      if (_selectedDeliverySchedule != current.deliverySchedule) {
+        _selectedDeliverySchedule = current.deliverySchedule;
+        notifyListeners();
+      }
+      return;
+    }
+    final openSlot = response.firstOpenSlot;
+    if (openSlot != null) {
+      selectDeliverySlot(
+        batch: openSlot.batch,
+        schedule: openSlot.deliverySchedule,
+      );
+    }
   }
 
   int get grandTotal {
     if (_cartItems.isEmpty) return 0;
-    final total = subtotal + tax + shippingFee - _voucherDiscount;
+    final total = subtotal + tax + shippingFee - voucherDiscount;
     return total > 0 ? total : 0;
   }
 
@@ -891,8 +1141,10 @@ class NutriMealMenuController extends ChangeNotifier {
     _cachedIdempotencyKey = null;
     _cachedIdempotencyFingerprint = null;
     _prefsService.clearCheckoutIdempotencyState().catchError((_) {});
-    _voucherCode = null;
-    _voucherDiscount = 0;
+    _shippingVoucherCode = null;
+    _shippingVoucherDiscount = 0;
+    _menuVoucherCode = null;
+    _menuVoucherDiscount = 0;
     _searchQuery = '';
     _selectedCategory = 'Semua';
     _selectedCateringDayIndex = 0;
@@ -1023,11 +1275,11 @@ class NutriMealMenuController extends ChangeNotifier {
 
   String computeCartSignature({String? packageId}) {
     if (packageId != null && packageId.isNotEmpty) {
-      return 'pkg:$packageId|v:${_voucherCode ?? ''}';
+      return 'pkg:$packageId|v:${voucherCode ?? ''}';
     }
     final parts = _cartItems.map((c) => '${c.item.id}:${c.quantity}').toList()
       ..sort();
-    return 'cart:${parts.join(',')}|v:${_voucherCode ?? ''}';
+    return 'cart:${parts.join(',')}|v:${voucherCode ?? ''}|b:$_selectedDeliveryBatch';
   }
 
   String computeCheckoutFingerprint({

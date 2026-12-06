@@ -416,7 +416,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                         _buildInfoRow(
                           icon: Icons.local_shipping_outlined,
                           title: 'Waktu Pengiriman',
-                          subtitle: widget.item.deliveryTime,
+                          subtitle: widget.item.deliverySessionDetail,
                         ),
                         const SizedBox(height: 24),
                       ],

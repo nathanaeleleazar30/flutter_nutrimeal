@@ -471,4 +471,160 @@ void main() {
       },
     );
   });
+
+  group('Checkout slots & CHECKOUT_WINDOW_CLOSED handling', () {
+    test('parses GET /api/orders/checkout-slots response and sends delivery_batch', () async {
+      Map<String, dynamic>? capturedBody;
+
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/api/orders/checkout-slots')) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'current_time_wib': '14:15 WIB',
+                'slots': [
+                  {
+                    'batch': 'Pagi/Siang',
+                    'label': 'Makan Siang',
+                    'cutoff_window': '00:00–12:00 WIB',
+                    'delivery_schedule': '11:30 - 13:00 WIB',
+                    'is_open': false,
+                  },
+                  {
+                    'batch': 'Sore/Malam',
+                    'label': 'Makan Malam',
+                    'cutoff_window': '13:00–18:30 WIB',
+                    'delivery_schedule': '18:00 - 19:30 WIB',
+                    'is_open': true,
+                  },
+                ],
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (req.url.path.endsWith('/api/payments/qris')) {
+          capturedBody = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'success': false,
+              'code': 'CHECKOUT_WINDOW_CLOSED',
+              'message':
+                  'Sesi checkout sedang tutup. Silakan pesan pada jam 00:00–12:00 WIB atau 13:00–18:30 WIB.',
+            }),
+            400,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final service = PaymentService(client: client);
+      final slots = await service.fetchCheckoutSlots(authToken: 'jwt');
+      expect(slots.fromBackend, isTrue);
+      expect(slots.findByBatch('Pagi/Siang')?.isOpen, isFalse);
+      expect(slots.findByBatch('Sore/Malam')?.isOpen, isTrue);
+      expect(slots.firstOpenSlot?.batch, 'Sore/Malam');
+
+      try {
+        await service.createQris(
+          authToken: 'jwt',
+          idempotencyKey: '550e8400-e29b-41d4-a716-446655440001',
+          customerPhone: '081234',
+          customerAddress: 'Jl. Malang',
+          deliveryBatch: 'Sore/Malam',
+          deliverySchedule: '18:00 - 19:30 WIB',
+          items: [
+            {'meal_id': 'meal-1', 'qty': 1},
+          ],
+        );
+        fail('Seharusnya melempar CHECKOUT_WINDOW_CLOSED');
+      } on PaymentApiException catch (e) {
+        expect(e.isCheckoutWindowClosed, isTrue);
+        expect(capturedBody?['delivery_batch'], 'Sore/Malam');
+        expect(capturedBody?['delivery_schedule'], '18:00 - 19:30 WIB');
+      }
+    });
+
+    testWidgets(
+      'CheckoutScreen shows CHECKOUT_WINDOW_CLOSED state and disables closed checkout',
+      (WidgetTester tester) async {
+        final menu = NutriMealMenuController();
+        menu.addToCart(_sampleMeal(id: 'meal-1', price: 45000));
+        menu.addSavedAddress(
+          const DeliveryAddress(
+            id: 'addr-1',
+            label: 'Rumah',
+            recipientName: 'Bintang',
+            phoneNumber: '081234567890',
+            area: 'Malang',
+            fullAddress: 'Jl. Soekarno Hatta No. 10, Malang',
+            deliveryNote: '',
+            addressType: 'Rumah',
+            isDefault: true,
+          ),
+        );
+
+        final mockClient = MockClient((req) async {
+          if (req.url.path.endsWith('/api/payments/active')) {
+            return http.Response(
+              jsonEncode({'success': true, 'data': null}),
+              200,
+            );
+          }
+          if (req.url.path.endsWith('/api/orders/checkout-slots')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'message': 'Di luar jam operasional checkout hari ini.',
+                'data': {
+                  'slots': [
+                    {
+                      'batch': 'Pagi/Siang',
+                      'label': 'Makan Siang',
+                      'cutoff_window': '00:00–12:00 WIB',
+                      'delivery_schedule': '11:30 - 13:00 WIB',
+                      'is_open': false,
+                    },
+                    {
+                      'batch': 'Sore/Malam',
+                      'label': 'Makan Malam',
+                      'cutoff_window': '13:00–18:30 WIB',
+                      'delivery_schedule': '18:00 - 19:30 WIB',
+                      'is_open': false,
+                    },
+                  ],
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response('Not found', 404);
+        });
+
+        await tester.pumpWidget(
+          _wrapScreen(
+            CheckoutScreen(paymentService: PaymentService(client: mockClient)),
+            menu: menu,
+            auth: _StubAuthController(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(find.text('Waktu Checkout Ditutup'), findsOneWidget);
+        expect(
+          find.text('Di luar jam operasional checkout hari ini.'),
+          findsAtLeastNWidgets(1),
+        );
+        expect(find.text('Makan Siang (Pagi/Siang)'), findsOneWidget);
+        expect(find.text('Makan Malam (Sore/Malam)'), findsOneWidget);
+        expect(find.text('Checkout Sedang Tutup'), findsOneWidget);
+      },
+    );
+  });
 }
