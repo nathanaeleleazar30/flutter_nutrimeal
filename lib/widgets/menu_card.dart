@@ -75,6 +75,49 @@ class MenuCard extends StatelessWidget {
                       ),
                     ),
 
+                    // Delivery Session Badge (Makan Siang / Makan Malam)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: item.isDinnerDelivery
+                            ? const Color(0xFFEEF2FF)
+                            : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            item.isDinnerDelivery
+                                ? Icons.nightlight_round
+                                : Icons.wb_sunny_rounded,
+                            size: 11,
+                            color: item.isDinnerDelivery
+                                ? const Color(0xFF4338CA)
+                                : const Color(0xFFB45309),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              item.deliverySessionLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: item.isDinnerDelivery
+                                    ? const Color(0xFF4338CA)
+                                    : const Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
                     // Calories Row
                     Row(
                       children: [

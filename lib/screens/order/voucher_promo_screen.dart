@@ -17,7 +17,8 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
   final TextEditingController _inputController = TextEditingController();
   bool _isLoading = true;
   List<Map<String, dynamic>> _vouchers = [];
-  Map<String, dynamic>? _selectedVoucher;
+  Map<String, dynamic>? _selectedShippingVoucher;
+  Map<String, dynamic>? _selectedMenuVoucher;
 
   @override
   void initState() {
@@ -25,20 +26,44 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
     _loadVouchers();
   }
 
+  bool _isVoucherActive(Map<String, dynamic> v) {
+    final active = v['is_active'];
+    return active == 1 ||
+        active == true ||
+        active?.toString() == '1' ||
+        active?.toString().toLowerCase() == 'true';
+  }
+
   Future<void> _loadVouchers() async {
     setState(() => _isLoading = true);
     try {
       final list = await ApiService.instance.fetchVouchers();
-      final activeList = list
-          .where((v) => v['is_active'] == 1 || v['is_active'] == true)
-          .toList();
+      final activeList = list.where(_isVoucherActive).toList();
       if (mounted) {
+        final controller = context.read<NutriMealMenuController>();
+        final activeShippingCode = controller.shippingVoucherCode;
+        final activeMenuCode = controller.menuVoucherCode;
+
+        Map<String, dynamic>? preSelectedShipping;
+        Map<String, dynamic>? preSelectedMenu;
+        for (final v in activeList) {
+          final code = (v['code'] ?? '').toString().toUpperCase();
+          if (NutriMealMenuController.isShippingVoucher(v)) {
+            if (activeShippingCode != null && code == activeShippingCode) {
+              preSelectedShipping = v;
+            }
+          } else {
+            if (activeMenuCode != null && code == activeMenuCode) {
+              preSelectedMenu = v;
+            }
+          }
+        }
+
         setState(() {
           _vouchers = activeList;
           _isLoading = false;
-          if (_vouchers.isNotEmpty) {
-            _selectedVoucher = _vouchers.first;
-          }
+          _selectedShippingVoucher = preSelectedShipping;
+          _selectedMenuVoucher = preSelectedMenu;
         });
       }
     } catch (_) {
@@ -55,9 +80,13 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
     final voucher = await ApiService.instance.getVoucherByCode(code);
     if (!mounted) return;
 
-    if (voucher != null) {
+    if (voucher != null && _isVoucherActive(voucher)) {
       setState(() {
-        _selectedVoucher = voucher;
+        if (NutriMealMenuController.isShippingVoucher(voucher)) {
+          _selectedShippingVoucher = voucher;
+        } else {
+          _selectedMenuVoucher = voucher;
+        }
         if (!_vouchers.any((v) => v['code'] == voucher['code'])) {
           _vouchers.insert(0, voucher);
         }
@@ -78,6 +107,31 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
   void dispose() {
     _inputController.dispose();
     super.dispose();
+  }
+
+  String _formatValidUntil(dynamic raw) {
+    if (raw == null) return '';
+    final str = raw.toString().trim();
+    if (str.isEmpty) return '';
+    final dt = DateTime.tryParse(str);
+    if (dt != null) {
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Agu',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
+      ];
+      return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}';
+    }
+    return str.split('T').first.split(' ').first;
   }
 
   String _formatCurrency(int val) {
@@ -119,17 +173,6 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
                       _buildInputCard(),
                       const SizedBox(height: 18),
 
-                      Text(
-                        'DAFTAR VOUCHER & PROMO NUTRI-DEAL',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF64748B),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-
                       if (_isLoading)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 40),
@@ -141,20 +184,63 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
                         )
                       else if (_vouchers.isEmpty)
                         _buildEmptyVoucherState()
-                      else
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _vouchers.length,
-                          separatorBuilder: (_, index) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (ctx, idx) {
-                            final v = _vouchers[idx];
-                            final isSel =
-                                _selectedVoucher?['code'] == v['code'];
-                            return _buildDynamicVoucherCard(v, isSel);
-                          },
-                        ),
+                      else ...[
+                        if (_vouchers.any(
+                          NutriMealMenuController.isShippingVoucher,
+                        )) ...[
+                          Text(
+                            'VOUCHER GRATIS ONGKIR',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          ..._vouchers
+                              .where(NutriMealMenuController.isShippingVoucher)
+                              .map((v) {
+                                final isSel =
+                                    _selectedShippingVoucher?['code'] ==
+                                    v['code'];
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _buildDynamicVoucherCard(v, isSel),
+                                );
+                              }),
+                          const SizedBox(height: 8),
+                        ],
+                        if (_vouchers.any(
+                          (v) => !NutriMealMenuController.isShippingVoucher(v),
+                        )) ...[
+                          Text(
+                            'DISKON KATERING & MENU SEHAT',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          ..._vouchers
+                              .where(
+                                (v) =>
+                                    !NutriMealMenuController.isShippingVoucher(
+                                      v,
+                                    ),
+                              )
+                              .map((v) {
+                                final isSel =
+                                    _selectedMenuVoucher?['code'] == v['code'];
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _buildDynamicVoucherCard(v, isSel),
+                                );
+                              }),
+                        ],
+                      ],
 
                       const SizedBox(height: 24),
                     ],
@@ -164,7 +250,9 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
             ),
 
             // Bottom Sticky Bar
-            if (_selectedVoucher != null) _buildBottomBar(context),
+            if (_selectedShippingVoucher != null ||
+                _selectedMenuVoucher != null)
+              _buildBottomBar(context),
           ],
         ),
       ),
@@ -224,9 +312,7 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
     final minSpend = int.tryParse('${v['min_spend']}') ?? 0;
     final title = v['title'] ?? 'Promo NutriMeal';
     final code = (v['code'] ?? '').toString().toUpperCase();
-    final validUntil = v['valid_until'] != null
-        ? v['valid_until'].toString()
-        : '';
+    final validUntil = _formatValidUntil(v['valid_until']);
 
     String leftTitle = 'DISKON';
     String leftSubtitle = 'NUTRI-DEAL';
@@ -256,7 +342,11 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
         borderRadius: BorderRadius.circular(16),
         onTap: () {
           setState(() {
-            _selectedVoucher = isSelected ? null : v;
+            if (NutriMealMenuController.isShippingVoucher(v)) {
+              _selectedShippingVoucher = isSelected ? null : v;
+            } else {
+              _selectedMenuVoucher = isSelected ? null : v;
+            }
           });
         },
         child: Container(
@@ -555,8 +645,13 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
   }
 
   Widget _buildBottomBar(BuildContext context) {
-    final v = _selectedVoucher;
-    final code = (v?['code'] ?? '').toString().toUpperCase();
+    final codes = <String>[
+      if (_selectedShippingVoucher != null)
+        (_selectedShippingVoucher!['code'] ?? '').toString().toUpperCase(),
+      if (_selectedMenuVoucher != null)
+        (_selectedMenuVoucher!['code'] ?? '').toString().toUpperCase(),
+    ].where((c) => c.isNotEmpty).toList();
+    final codeSummary = codes.join(' + ');
 
     return Container(
       padding: EdgeInsets.only(
@@ -602,7 +697,7 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
                 ],
               ),
               Text(
-                code,
+                codeSummary,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
@@ -617,23 +712,24 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
             height: 48,
             child: ElevatedButton(
               onPressed: () {
-                if (v != null) {
-                  final controller = context.read<NutriMealMenuController>();
-                  final applied = controller.applyVoucherData(v);
-                  if (applied) {
-                    Navigator.pop(context);
-                    CenterFeedbackToast.showSuccess(
-                      context,
-                      message:
-                          'Voucher $code berhasil diterapkan ke keranjang!',
-                    );
-                  } else {
-                    CenterFeedbackToast.showError(
-                      context,
-                      message:
-                          'Subtotal belanja belum memenuhi syarat minimum voucher.',
-                    );
-                  }
+                final controller = context.read<NutriMealMenuController>();
+                final applied = controller.applySelectedVouchers(
+                  shippingVoucher: _selectedShippingVoucher,
+                  menuVoucher: _selectedMenuVoucher,
+                );
+                if (applied) {
+                  Navigator.pop(context);
+                  CenterFeedbackToast.showSuccess(
+                    context,
+                    message:
+                        'Voucher $codeSummary berhasil diterapkan ke keranjang!',
+                  );
+                } else {
+                  CenterFeedbackToast.showError(
+                    context,
+                    message:
+                        'Subtotal belanja belum memenuhi syarat minimum voucher.',
+                  );
                 }
               },
               style: ElevatedButton.styleFrom(

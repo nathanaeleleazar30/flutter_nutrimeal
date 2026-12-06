@@ -182,7 +182,23 @@ List<DaySchedule> buildRealtimeCateringSchedules({
     if (dynamicMeals != null && dynamicMeals.isNotEmpty) {
       final matching = dynamicMeals.where((m) {
         final sch = (m.schedule ?? '').toString().toLowerCase();
-        return sch.contains(dayInfo['full']!);
+        const weekdays = [
+          'senin',
+          'selasa',
+          'rabu',
+          'kamis',
+          'jumat',
+          'sabtu',
+          'minggu',
+        ];
+        final mentionsSpecific = weekdays.any((w) => sch.contains(w));
+        if (mentionsSpecific) {
+          return sch.contains(dayInfo['full']!);
+        }
+        return sch.isEmpty ||
+            sch.contains('setiap hari') ||
+            sch.contains('senin - jumat') ||
+            sch.contains('senin-jumat');
       }).toList();
 
       for (int i = 0; i < matching.length && i < 2; i++) {

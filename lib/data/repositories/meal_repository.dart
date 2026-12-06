@@ -49,7 +49,7 @@ class MealRepository {
           final uri = Uri.parse(url);
           final resolvedBase = '${uri.scheme}://${uri.host}:${uri.port}';
 
-          final decoded = jsonDecode(response.body);
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
           List<dynamic> rawList;
           if (decoded is List) {
             rawList = decoded;
@@ -113,7 +113,7 @@ class MealRepository {
                 deliveryTime: Value(
                   json['delivery_time']?.toString() ??
                       json['deliveryTime']?.toString() ??
-                      '12:00 - 13:00 WIB',
+                      '11:30 - 13:00 WIB',
                 ),
                 protein: Value(json['protein']?.toString() ?? '30g'),
                 fat: Value(json['fat']?.toString() ?? '10g'),
@@ -150,6 +150,49 @@ class MealRepository {
       );
     }
     return false;
+  }
+
+  /// Fetch daftar menu berdasarkan hari aktif (Senin s/d Jumat) via `GET /api/meals?day=<Hari>`
+  Future<List<MenuItem>?> fetchMealsByDay(String day) async {
+    final cleanDay = day.trim();
+    if (cleanDay.isEmpty) return null;
+
+    for (final url in ApiConfig.candidateMealsUrls) {
+      try {
+        final uri = Uri.parse(url).replace(queryParameters: {'day': cleanDay});
+        final response = await http.get(uri).timeout(const Duration(seconds: 8));
+
+        if (response.statusCode == 200) {
+          final resolvedBase = '${uri.scheme}://${uri.host}:${uri.port}';
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          List<dynamic> rawList;
+          if (decoded is List) {
+            rawList = decoded;
+          } else if (decoded is Map && decoded['data'] is List) {
+            rawList = decoded['data'] as List<dynamic>;
+          } else if (decoded is Map && decoded['meals'] is List) {
+            rawList = decoded['meals'] as List<dynamic>;
+          } else {
+            rawList = [];
+          }
+
+          return rawList
+              .whereType<Map>()
+              .map(
+                (e) => MenuItem.fromJson(
+                  Map<String, dynamic>.from(e),
+                  baseUrl: resolvedBase,
+                ),
+              )
+              .toList();
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[MealRepository] fetchMealsByDay($cleanDay) error on $url: $e');
+        }
+      }
+    }
+    return null;
   }
 
   /// Helper untuk memetakan Drift Entity (Meal) ke Domain Model (MenuItem)

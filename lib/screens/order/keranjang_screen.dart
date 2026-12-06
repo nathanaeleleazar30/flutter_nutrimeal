@@ -5,7 +5,10 @@ import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/center_feedback_toast.dart';
+import '../../data/models/checkout_slot.dart';
 import '../../data/models/qris_payment.dart';
+import '../../services/api_service.dart';
+import '../../widgets/delivery_slot_selector.dart';
 import '../address_screen.dart';
 import '../admin_chat_screen.dart';
 import '../checkout_screen.dart';
@@ -21,6 +24,9 @@ class KeranjangScreen extends StatefulWidget {
 
 class _KeranjangScreenState extends State<KeranjangScreen> {
   int _selectedAddressIndex = 0;
+  CheckoutSlotsResponse _checkoutSlots =
+      CheckoutSlotsResponse.fallbackFromWibNow();
+  bool _isLoadingSlots = false;
 
   @override
   void initState() {
@@ -28,10 +34,32 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final token = context.read<AuthController>().authToken;
-      context.read<NutriMealMenuController>().refreshActivePendingPayment(
-        token,
-      );
+      final menu = context.read<NutriMealMenuController>();
+      menu.syncSelectedDeliverySlot(_checkoutSlots);
+      menu.refreshActivePendingPayment(token);
+      _loadCheckoutSlots();
     });
+  }
+
+  Future<void> _loadCheckoutSlots() async {
+    if (_isLoadingSlots) return;
+    setState(() => _isLoadingSlots = true);
+    try {
+      final token = context.read<AuthController>().authToken;
+      final slots = await ApiService.instance.fetchCheckoutSlots(
+        authToken: token,
+      );
+      if (!mounted) return;
+      context.read<NutriMealMenuController>().syncSelectedDeliverySlot(slots);
+      setState(() {
+        _checkoutSlots = slots;
+        _isLoadingSlots = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingSlots = false);
+      }
+    }
   }
 
   String _formatRupiah(int amount) {
@@ -494,7 +522,30 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                           _buildVoucherBanner(menuController),
                           const SizedBox(height: 14),
 
-                          // 4. Metode Pembayaran Card (QRIS matching screenshot 1)
+                          // 4. Pilihan Sesi Pengiriman (Makan Siang / Makan Malam)
+                          DeliverySlotSelector(
+                            slotsResponse: _checkoutSlots,
+                            selectedBatch: menuController.selectedDeliveryBatch,
+                            isLoading: _isLoadingSlots,
+                            onRefresh: _loadCheckoutSlots,
+                            onSelectSlot: (slot) {
+                              menuController.selectDeliverySlot(
+                                batch: slot.batch,
+                                schedule: slot.deliverySchedule,
+                              );
+                            },
+                            onTapClosedSlot: (slot) {
+                              CenterFeedbackToast.showError(
+                                context,
+                                message:
+                                    slot.statusMessage ??
+                                    'Sesi ${slot.title} (${slot.batch}) sedang tutup. Jam batas checkout: ${slot.cutoffWindow}.',
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+
+                          // 5. Metode Pembayaran Card (QRIS matching screenshot 1)
                           _buildPaymentMethodCard(menuController),
                           const SizedBox(height: 16),
 
@@ -1292,6 +1343,19 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   Widget _buildBottomCheckoutBar(NutriMealMenuController controller) {
     final grandTotal = controller.grandTotal;
+    final selectedSlot = _checkoutSlots.findByBatch(
+      controller.selectedDeliveryBatch,
+    );
+    final isSelectedSlotOpen =
+        _checkoutSlots.hasOpenSlot && (selectedSlot?.isOpen ?? false);
+    final pending = controller.activePendingPayment;
+    final hasMatchingPending =
+        pending != null &&
+        pending.isPending &&
+        (pending.cartSignature == null ||
+            pending.cartSignature!.isEmpty ||
+            pending.cartSignature == controller.computeCartSignature());
+    final canProceed = isSelectedSlotOpen || hasMatchingPending;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -1329,12 +1393,26 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               ),
             ],
           ),
+          if (!canProceed) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Checkout tutup saat ini (Makan Siang 00:00–12:00 WIB, Makan Malam 13:00–18:30 WIB)',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFFDC2626),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
-              onPressed: () {
+              onPressed: !canProceed
+                  ? null
+                  : () {
                 final auth = context.read<AuthController>();
                 final hasAddress =
                     controller.hasValidDeliveryAddress ||
@@ -1390,6 +1468,8 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF16A34A),
+                disabledBackgroundColor: const Color(0xFFCBD5E1),
+                disabledForegroundColor: const Color(0xFF64748B),
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -1403,15 +1483,19 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: canProceed
+                          ? Colors.white
+                          : const Color(0xFF475569),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
+                  if (canProceed) ...[
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -11,9 +11,11 @@ import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/center_feedback_toast.dart';
+import '../../data/models/checkout_slot.dart';
 import '../../data/models/qris_payment.dart';
 import '../../services/notification_service.dart';
 import '../../services/payment_service.dart';
+import '../../widgets/delivery_slot_selector.dart';
 import 'payment_status_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -48,7 +50,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   bool _isCancelling = false;
   bool _isExpiredUi = false;
   bool _hasCompletedNavigation = false;
+  bool _isLoadingSlots = false;
+  bool _isCheckoutWindowClosed = false;
 
+  CheckoutSlotsResponse? _checkoutSlots;
   String? _prepareError;
   Timer? _countdownTimer;
   Timer? _pollTimer;
@@ -250,6 +255,21 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     } on PaymentApiException catch (e) {
       if (!mounted) return;
       if (e.isUnauthorized) {
+        if (e.isCheckoutWindowClosed) {
+          final latestSlots = await _paymentService.fetchCheckoutSlots(
+            authToken: token,
+          );
+          if (!mounted) return;
+          menu.syncSelectedDeliverySlot(latestSlots);
+          setState(() {
+            _isPreparingQris = false;
+            _isCheckoutWindowClosed = true;
+            _checkoutSlots = latestSlots;
+            _prepareError = e.message;
+          });
+          return;
+        }
+
         setState(() {
           _isPreparingQris = false;
           _prepareError = e.message;
@@ -260,8 +280,63 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       // Lanjutkan ke pembuatan QRIS dengan idempotency key
     }
 
+    // 1b. Cek status slot waktu checkout untuk order menu satuan
+    if (!_isSubscriptionOrder) {
+      final slots = await _paymentService.fetchCheckoutSlots(authToken: token);
+      if (!mounted) return;
+      menu.syncSelectedDeliverySlot(slots);
+      _checkoutSlots = slots;
+
+      if (slots.fromBackend && !slots.hasOpenSlot) {
+        setState(() {
+          _isPreparingQris = false;
+          _isCheckoutWindowClosed = true;
+          _prepareError =
+              slots.message ??
+              'Checkout sedang tutup saat ini. Makan Siang buka 00:00–12:00 WIB & Makan Malam buka 13:00–18:30 WIB.';
+        });
+        return;
+      }
+
+      if (slots.fromBackend) {
+        final selected = slots.findByBatch(menu.selectedDeliveryBatch);
+        if (selected != null && !selected.isOpen) {
+          setState(() {
+            _isPreparingQris = false;
+            _isCheckoutWindowClosed = true;
+            _prepareError =
+                selected.statusMessage ??
+                'Sesi ${selected.title} (${selected.batch}) sedang tutup. Silakan pilih sesi lain yang tersedia.';
+          });
+          return;
+        }
+      }
+    }
+
     // 2. Langsung buat QRIS dinamis tanpa tombol tambahan
     await _createQrisAutomatically();
+  }
+
+  Future<void> _refreshCheckoutSlots() async {
+    if (_isLoadingSlots) return;
+    setState(() => _isLoadingSlots = true);
+    try {
+      final token = context.read<AuthController>().authToken;
+      final slots = await _paymentService.fetchCheckoutSlots(authToken: token);
+      if (!mounted) return;
+      context.read<NutriMealMenuController>().syncSelectedDeliverySlot(slots);
+      setState(() {
+        _checkoutSlots = slots;
+        _isLoadingSlots = false;
+        if (slots.hasOpenSlot) {
+          _isCheckoutWindowClosed = false;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingSlots = false);
+      }
+    }
   }
 
   Future<void> _createQrisAutomatically({bool forceNewKey = false}) async {
@@ -302,6 +377,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     setState(() {
       _isPreparingQris = true;
       _prepareError = null;
+      _isCheckoutWindowClosed = false;
       _needsProfileCompletion = false;
       _isEmptyCartError = false;
       _conflictingPendingPayment = null;
@@ -370,8 +446,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
               : null,
           deliverySchedule: _isSubscriptionOrder
               ? 'Mulai Senin, 11:30 WIB'
-              : '11:30 - 13:00 WIB',
-          deliveryBatch: 'Pagi/Siang',
+              : menu.selectedDeliverySchedule,
+          deliveryBatch: _isSubscriptionOrder
+              ? 'Pagi/Siang'
+              : menu.selectedDeliveryBatch,
           day: dayMap[shortDay] ?? 'Senin',
           cartSignature: cartSig,
         );
@@ -426,6 +504,21 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             _startTimers();
             return;
           }
+        }
+
+        if (e.isCheckoutWindowClosed) {
+          final latestSlots = await _paymentService.fetchCheckoutSlots(
+            authToken: token,
+          );
+          if (!mounted) return;
+          menu.syncSelectedDeliverySlot(latestSlots);
+          setState(() {
+            _isPreparingQris = false;
+            _isCheckoutWindowClosed = true;
+            _checkoutSlots = latestSlots;
+            _prepareError = e.message;
+          });
+          return;
         }
 
         setState(() {
@@ -1231,68 +1324,142 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   }
 
   Widget _buildErrorRetryState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFFECACA)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                size: 44,
-                color: Color(0xFFDC2626),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Gagal Menyiapkan QRIS',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textDark,
+    final menu = context.watch<NutriMealMenuController>();
+    final slots = _checkoutSlots;
+    final selectedSlot = slots?.findByBatch(menu.selectedDeliveryBatch);
+    final canRetryCheckout =
+        !_isCheckoutWindowClosed ||
+        (slots != null &&
+            slots.hasOpenSlot &&
+            (selectedSlot?.isOpen ?? false));
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _isCheckoutWindowClosed
+                      ? Icons.lock_clock_rounded
+                      : Icons.error_outline_rounded,
+                  size: 44,
+                  color: const Color(0xFFDC2626),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _prepareError ?? 'Terjadi gangguan jaringan.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12.5,
-                  color: const Color(0xFF64748B),
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: ElevatedButton(
-                  onPressed: () => _createQrisAutomatically(forceNewKey: false),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F8A50),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    'Coba Lagi',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w800,
-                    ),
+                const SizedBox(height: 12),
+                Text(
+                  _isCheckoutWindowClosed
+                      ? 'Waktu Checkout Ditutup'
+                      : 'Gagal Menyiapkan QRIS',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textDark,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  _prepareError ?? 'Terjadi gangguan jaringan.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    color: const Color(0xFF64748B),
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: canRetryCheckout
+                        ? () => _createQrisAutomatically(
+                            forceNewKey: _isCheckoutWindowClosed,
+                          )
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F8A50),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFFCBD5E1),
+                      disabledForegroundColor: const Color(0xFF64748B),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      _isCheckoutWindowClosed
+                          ? (canRetryCheckout
+                                ? 'Buat QRIS dengan Sesi Ini'
+                                : 'Checkout Sedang Tutup')
+                          : 'Coba Lagi',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_isCheckoutWindowClosed) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 42,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textDark,
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        'Kembali ke Keranjang',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
+          if (!_isSubscriptionOrder && slots != null) ...[
+            const SizedBox(height: 14),
+            DeliverySlotSelector(
+              slotsResponse: slots,
+              selectedBatch: menu.selectedDeliveryBatch,
+              isLoading: _isLoadingSlots,
+              onRefresh: _refreshCheckoutSlots,
+              onSelectSlot: (slot) {
+                menu.selectDeliverySlot(
+                  batch: slot.batch,
+                  schedule: slot.deliverySchedule,
+                );
+                setState(() {});
+              },
+              onTapClosedSlot: (slot) {
+                CenterFeedbackToast.showError(
+                  context,
+                  message:
+                      slot.statusMessage ??
+                      'Sesi ${slot.title} (${slot.batch}) sedang tutup. Jam batas checkout: ${slot.cutoffWindow}.',
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1676,6 +1843,13 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         ),
                       ),
                       const SizedBox(height: 8),
+                    ],
+                    if (!_isSubscriptionOrder) ...[
+                      _priceRow(
+                        'Sesi Pengiriman',
+                        '${context.read<NutriMealMenuController>().selectedDeliveryBatch} (${payment.deliveryTime ?? context.read<NutriMealMenuController>().selectedDeliverySchedule})',
+                      ),
+                      const SizedBox(height: 6),
                     ],
                     _priceRow('Subtotal', _formatRupiah(payment.subtotal)),
                     if (payment.shippingFee > 0) ...[

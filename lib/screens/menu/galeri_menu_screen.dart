@@ -16,7 +16,9 @@ class GaleriMenuScreen extends StatefulWidget {
 
 class _GaleriMenuScreenState extends State<GaleriMenuScreen> {
   Future<void> _handleRefresh() async {
-    await context.read<NutriMealMenuController>().fetchMenusFromApi();
+    final controller = context.read<NutriMealMenuController>();
+    await controller.fetchMenusFromApi();
+    await controller.fetchMenusByDay(controller.selectedMenuDay);
   }
 
   @override
@@ -125,6 +127,73 @@ class _GaleriMenuScreenState extends State<GaleriMenuScreen> {
                       ),
                       const SizedBox(height: 14),
 
+                      // Day Filter Tabs (Senin - Jumat)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: Text(
+                          'JADWAL MENU (SENIN – JUMAT)',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF64748B),
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          itemCount: NutriMealMenuController.menuWeekDays.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final day =
+                                NutriMealMenuController.menuWeekDays[index];
+                            final isSelected =
+                                menuController.selectedMenuDay == day;
+
+                            return GestureDetector(
+                              onTap: () => menuController.selectMenuDay(day),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? const Color(0xFF0F5132)
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? const Color(0xFF0F5132)
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  day,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.textDark,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
                       // Filter Chips (Horizontal List)
                       SizedBox(
                         height: 38,
@@ -172,11 +241,59 @@ class _GaleriMenuScreenState extends State<GaleriMenuScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 15,
+                                color: Color(0xFF15803D),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Sesi: Makan Siang (00:00–12:00) • Makan Malam (13:00–18:30 WIB)',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                     ],
                   ),
                 ),
               ),
+
+              if (menuController.isLoadingDayMenu)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                    child: LinearProgressIndicator(
+                      minHeight: 2.5,
+                      color: Color(0xFF15803D),
+                      backgroundColor: Color(0xFFDCFCE7),
+                    ),
+                  ),
+                ),
 
               // 2-Column Menu Items Grid
               filteredItems.isEmpty
@@ -202,7 +319,7 @@ class _GaleriMenuScreenState extends State<GaleriMenuScreen> {
                               crossAxisCount: 2,
                               crossAxisSpacing: 14,
                               mainAxisSpacing: 14,
-                              childAspectRatio: 0.72,
+                              childAspectRatio: 0.65,
                             ),
                         delegate: SliverChildBuilderDelegate((context, index) {
                           final item = filteredItems[index];
