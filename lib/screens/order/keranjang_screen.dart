@@ -37,6 +37,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       final menu = context.read<NutriMealMenuController>();
       menu.syncSelectedDeliverySlot(_checkoutSlots);
       menu.refreshActivePendingPayment(token);
+      menu.fetchMenusFromApi();
       _loadCheckoutSlots();
     });
   }
@@ -786,6 +787,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   Widget _buildCartItemCard(CartItem cartItem) {
     final controller = context.read<NutriMealMenuController>();
+    final isAvailable = cartItem.item.canOrderNow;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -793,6 +795,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
+        border: isAvailable
+            ? null
+            : Border.all(color: const Color(0xFFFECACA), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -801,64 +806,67 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Meal Image Thumbnail
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.network(
-              cartItem.item.imageUrl,
-              width: 72,
-              height: 72,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                width: 72,
-                height: 72,
-                color: const Color(0xFFDCFCE7),
-                child: const Icon(
-                  Icons.restaurant_rounded,
-                  color: Color(0xFF16A34A),
+          Row(
+            children: [
+              // Meal Image Thumbnail
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.network(
+                  cartItem.item.imageUrl,
+                  width: 72,
+                  height: 72,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 72,
+                    height: 72,
+                    color: const Color(0xFFDCFCE7),
+                    child: const Icon(
+                      Icons.restaurant_rounded,
+                      color: Color(0xFF16A34A),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
+              const SizedBox(width: 12),
 
-          // Name, Description & Price
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  cartItem.item.name,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textDark,
-                  ),
+              // Name, Description & Price
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cartItem.item.name,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      cartItem.item.description,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        color: const Color(0xFF64748B),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _formatRupiah(cartItem.item.price),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  cartItem.item.description,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11.5,
-                    color: const Color(0xFF64748B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _formatRupiah(cartItem.item.price),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
 
           // Stepper Pill (- 1 +)
           Container(
@@ -920,6 +928,40 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               ],
             ),
           ),
+        ],
+      ),
+      if (!isAvailable) ...[
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF2F2),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFECACA)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.schedule_rounded,
+                size: 14,
+                color: Color(0xFFDC2626),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Belum dapat dipesan • Tersedia: ${cartItem.item.nextAvailableDisplay}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF991B1B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
         ],
       ),
     );
@@ -1343,6 +1385,8 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   Widget _buildBottomCheckoutBar(NutriMealMenuController controller) {
     final grandTotal = controller.grandTotal;
+    final unavailableItems = controller.unavailableCartItems;
+    final hasUnavailableItems = unavailableItems.isNotEmpty;
     final selectedSlot = _checkoutSlots.findByBatch(
       controller.selectedDeliveryBatch,
     );
@@ -1355,7 +1399,20 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         (pending.cartSignature == null ||
             pending.cartSignature!.isEmpty ||
             pending.cartSignature == controller.computeCartSignature());
-    final canProceed = isSelectedSlotOpen || hasMatchingPending;
+    final canProceed =
+        !hasUnavailableItems && (isSelectedSlotOpen || hasMatchingPending);
+
+    String? disabledNotice;
+    if (hasUnavailableItems) {
+      final first = unavailableItems.first.item;
+      disabledNotice = unavailableItems.length == 1
+          ? 'Menu "${first.name}" belum dapat dipesan sekarang (${first.nextAvailableDisplay})'
+          : '${unavailableItems.length} menu di keranjang belum dapat dipesan (${first.nextAvailableDisplay})';
+    } else if (!canProceed) {
+      disabledNotice =
+          _checkoutSlots.message ??
+          'Checkout tutup saat ini. Tersedia: Makan Siang 00:00–12:00 WIB & Makan Malam 13:00–18:30 WIB';
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -1393,10 +1450,10 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               ),
             ],
           ),
-          if (!canProceed) ...[
+          if (disabledNotice != null) ...[
             const SizedBox(height: 8),
             Text(
-              'Checkout tutup saat ini (Makan Siang 00:00–12:00 WIB, Makan Malam 13:00–18:30 WIB)',
+              disabledNotice,
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 11,

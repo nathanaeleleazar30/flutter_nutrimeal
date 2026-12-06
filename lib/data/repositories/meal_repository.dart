@@ -3,7 +3,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../core/constants/api_config.dart';
-import '../../controllers/menu_controller.dart' show MenuItem, NutritionInfo;
+import '../../controllers/menu_controller.dart'
+    show MealAvailability, MenuItem, NutritionInfo;
 import '../local/database/app_database.dart';
 import '../local/preferences/preferences_service.dart';
 
@@ -12,21 +13,38 @@ import '../local/preferences/preferences_service.dart';
 class MealRepository {
   final AppDatabase _db;
   final PreferencesService _prefs;
+  final Map<String, MealAvailability> _availabilityByMealId = {};
+  bool _hasHydratedAvailability = false;
 
   MealRepository({AppDatabase? database, PreferencesService? preferences})
     : _db = database ?? AppDatabase.instance,
       _prefs = preferences ?? PreferencesService.instance;
 
+  Future<void> _ensureAvailabilityHydrated() async {
+    if (_hasHydratedAvailability) return;
+    _hasHydratedAvailability = true;
+    try {
+      final cached = await _prefs.getMealAvailabilityMap();
+      for (final entry in cached.entries) {
+        _availabilityByMealId[entry.key] = MealAvailability.fromJson(
+          entry.value,
+        );
+      }
+    } catch (_) {}
+  }
+
   /// Requirement 1.d: Terapkan fitur Stream reaktif (.watch() pada Drift) pada lapisan data.
   /// UI akan langsung bereaksi secara instan saat data lokal bertambah/berubah.
-  Stream<List<MenuItem>> watchMeals() {
-    return _db.watchAllMeals().map((meals) {
+  Stream<List<MenuItem>> watchMeals() async* {
+    await _ensureAvailabilityHydrated();
+    yield* _db.watchAllMeals().map((meals) {
       return meals.map(_mapMealEntityToModel).toList();
     });
   }
 
   /// Ambil data menu lokal yang tersimpan di Drift (offline cache)
   Future<List<MenuItem>> getLocalMeals() async {
+    await _ensureAvailabilityHydrated();
     final localList = await _db.getAllMeals();
     return localList.map(_mapMealEntityToModel).toList();
   }
@@ -67,8 +85,24 @@ class MealRepository {
                 .toUtc()
                 .millisecondsSinceEpoch;
 
+            final Map<String, Map<String, dynamic>> rawAvailabilityToPersist =
+                {};
+            _availabilityByMealId.clear();
+
             final entries = rawList.map((e) {
               final json = e as Map<String, dynamic>;
+              final mealId =
+                  json['id']?.toString() ??
+                  'item-${DateTime.now().millisecondsSinceEpoch}';
+              if (json['availability'] is Map) {
+                final availMap = Map<String, dynamic>.from(
+                  json['availability'] as Map,
+                );
+                _availabilityByMealId[mealId] = MealAvailability.fromJson(
+                  availMap,
+                );
+                rawAvailabilityToPersist[mealId] = availMap;
+              }
               final rawImg = (json['image_url'] ?? json['imageUrl'])
                   ?.toString();
               final resolvedImg = ApiConfig.resolveImageUrl(
@@ -96,9 +130,7 @@ class MealRepository {
               }
 
               return MealsCompanion.insert(
-                id:
-                    json['id']?.toString() ??
-                    'item-${DateTime.now().millisecondsSinceEpoch}',
+                id: mealId,
                 name: json['name']?.toString() ?? 'Menu Sehat',
                 category: json['category']?.toString() ?? 'Lainnya',
                 calories: Value(cal),
@@ -122,6 +154,10 @@ class MealRepository {
                 lastFetched: currentUtcMillis,
               );
             }).toList();
+
+            // Simpan availability cache sebelum atomic DB write agar .watch() menerima data terbaru
+            _hasHydratedAvailability = true;
+            await _prefs.saveMealAvailabilityMap(rawAvailabilityToPersist);
 
             // Requirement 1.e: Terapkan Database Transaction untuk membungkus
             // operasi penulisan multi-baris secara atomik
@@ -217,6 +253,7 @@ class MealRepository {
       schedule: meal.schedule,
       deliveryTime: meal.deliveryTime,
       discountPercent: meal.discountPercent,
+      availability: _availabilityByMealId[meal.id],
       nutrition: NutritionInfo(
         calories: meal.calories,
         protein: meal.protein,

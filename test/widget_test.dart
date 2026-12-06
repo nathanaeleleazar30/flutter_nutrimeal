@@ -272,11 +272,6 @@ void main() {
     expect(find.text('Galeri Menu'), findsOneWidget);
     expect(find.text('Semua'), findsOneWidget);
     expect(find.text('Ayam'), findsOneWidget);
-    for (final d in ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']) {
-      expect(find.text(d), findsOneWidget);
-    }
-    expect(find.text('Sabtu'), findsNothing);
-    expect(find.text('Minggu'), findsNothing);
     expect(MenuItem.matchesScheduleForDay('Setiap Hari', 'Rabu'), isTrue);
     expect(
       MenuItem.matchesScheduleForDay('Setiap Hari Senin', 'Rabu'),
@@ -412,8 +407,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Makan Siang'), findsWidgets);
-    expect(find.text('Grilled Chicken'), findsWidgets);
+    expect(find.text('Sen'), findsOneWidget);
+    expect(find.text('Jum'), findsOneWidget);
+    expect(find.text('Ayam Bakar Madu & Quinoa Hijau'), findsNothing);
+    expect(find.text('Salmon Teriyaki & Nasi Merah'), findsNothing);
   });
 
   testWidgets('10. Renders AdminChatScreen with search and customer care', (

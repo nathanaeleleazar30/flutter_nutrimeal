@@ -48,10 +48,49 @@ class MenuCard extends StatelessWidget {
             // Food Image
             AspectRatio(
               aspectRatio: 1.35,
-              child: NutriMealImage(
-                imageUrl: item.imageUrl,
-                fit: BoxFit.cover,
-                fallbackIcon: Icons.lunch_dining_rounded,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColorFiltered(
+                    colorFilter: item.canOrderNow
+                        ? const ColorFilter.mode(
+                            Colors.transparent,
+                            BlendMode.multiply,
+                          )
+                        : ColorFilter.mode(
+                            Colors.black.withValues(alpha: 0.28),
+                            BlendMode.darken,
+                          ),
+                    child: NutriMealImage(
+                      imageUrl: item.imageUrl,
+                      fit: BoxFit.cover,
+                      fallbackIcon: Icons.lunch_dining_rounded,
+                    ),
+                  ),
+                  if (!item.canOrderNow)
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Belum Tersedia',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
 
@@ -75,48 +114,83 @@ class MenuCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Delivery Session Badge (Makan Siang / Makan Malam)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: item.isDinnerDelivery
-                            ? const Color(0xFFEEF2FF)
-                            : const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            item.isDinnerDelivery
-                                ? Icons.nightlight_round
-                                : Icons.wb_sunny_rounded,
-                            size: 11,
-                            color: item.isDinnerDelivery
-                                ? const Color(0xFF4338CA)
-                                : const Color(0xFFB45309),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              item.deliverySessionLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: item.isDinnerDelivery
-                                    ? const Color(0xFF4338CA)
-                                    : const Color(0xFFB45309),
+                    // Delivery Session or Next Available Badge
+                    if (item.canOrderNow)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: item.isDinnerDelivery
+                              ? const Color(0xFFEEF2FF)
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.isDinnerDelivery
+                                  ? Icons.nightlight_round
+                                  : Icons.wb_sunny_rounded,
+                              size: 11,
+                              color: item.isDinnerDelivery
+                                  ? const Color(0xFF4338CA)
+                                  : const Color(0xFFB45309),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                item.deliverySessionLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: item.isDinnerDelivery
+                                      ? const Color(0xFF4338CA)
+                                      : const Color(0xFFB45309),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 11,
+                              color: Color(0xFF475569),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                item.nextAvailableDisplay,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF475569),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
 
                     // Calories Row
                     Row(
