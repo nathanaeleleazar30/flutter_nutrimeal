@@ -19,7 +19,9 @@ class MainTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cartCount = context.watch<NutriMealMenuController>().cartItemCount;
+    final menuController = context.watch<NutriMealMenuController>();
+    final cartCount = menuController.cartItemCount;
+    final unreadNotifCount = menuController.unreadNotificationCount;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -88,19 +90,41 @@ class MainTopBar extends StatelessWidget {
                         size: 20,
                       ),
                     ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        width: 8.5,
-                        height: 8.5,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF22C55E),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.5),
+                    if (unreadNotifCount > 0)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF16A34A),
+                            shape: unreadNotifCount > 9
+                                ? BoxShape.rectangle
+                                : BoxShape.circle,
+                            borderRadius: unreadNotifCount > 9
+                                ? BorderRadius.circular(10)
+                                : null,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 18,
+                            minHeight: 18,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            unreadNotifCount > 99 ? '99+' : '$unreadNotifCount',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.0,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

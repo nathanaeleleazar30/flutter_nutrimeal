@@ -136,11 +136,27 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
     }
 
     final menuController = context.read<NutriMealMenuController>();
+    final byId = {for (final m in menuController.allMenuItems) m.id: m};
+    final unavailable = package.items
+        .map((it) => byId[it.meal.id] ?? it.meal)
+        .where((m) => !m.canOrderNow)
+        .toList();
+    if (unavailable.length == package.items.length) {
+      CenterFeedbackToast.showError(
+        context,
+        message:
+            'Menu paket belum dapat dipesan sekarang. Tersedia: ${unavailable.first.nextAvailableDisplay}',
+      );
+      return;
+    }
+
     menuController.addAiPlannedPackageToCart(package);
 
     CenterFeedbackToast.showSuccess(
       context,
-      message: '${package.name} dimasukkan ke keranjang!',
+      message: unavailable.isEmpty
+          ? '${package.name} dimasukkan ke keranjang!'
+          : 'Menu yang tersedia dari ${package.name} dimasukkan ke keranjang.',
     );
   }
 

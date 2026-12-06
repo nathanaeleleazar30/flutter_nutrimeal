@@ -37,10 +37,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
     _searchController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final token = context.read<AuthController>().authToken;
-      context.read<NutriMealMenuController>().refreshActivePendingPayment(
-        token,
-      );
+      final auth = context.read<AuthController>();
+      final menu = context.read<NutriMealMenuController>();
+      menu.refreshActivePendingPayment(auth.authToken);
+      menu.refreshUnreadNotificationCount(auth.customerId);
     });
   }
 
@@ -52,10 +52,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   Future<void> _handleRefresh() async {
     final menuController = context.read<NutriMealMenuController>();
-    final token = context.read<AuthController>().authToken;
+    final auth = context.read<AuthController>();
     await Future.wait([
       menuController.fetchMenusFromApi(),
-      menuController.refreshActivePendingPayment(token),
+      menuController.refreshActivePendingPayment(auth.authToken),
+      menuController.refreshUnreadNotificationCount(auth.customerId),
     ]);
   }
 
@@ -234,13 +235,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
                               vertical: 16,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF064E3B),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFF15803D), Color(0xFF166534)],
+                              ),
                               borderRadius: BorderRadius.circular(22),
                               boxShadow: [
                                 BoxShadow(
                                   color: const Color(
-                                    0xFF064E3B,
-                                  ).withValues(alpha: 0.25),
+                                    0xFF15803D,
+                                  ).withValues(alpha: 0.24),
                                   blurRadius: 12,
                                   offset: const Offset(0, 4),
                                 ),
@@ -260,7 +265,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                           vertical: 3.5,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF14532D),
+                                          color: Colors.white.withValues(
+                                            alpha: 0.16,
+                                          ),
                                           borderRadius: BorderRadius.circular(
                                             20,
                                           ),
@@ -271,7 +278,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                             const Icon(
                                               Icons.bolt_rounded,
                                               size: 13,
-                                              color: Color(0xFFFBBF24),
+                                              color: Color(0xFFFDE047),
                                             ),
                                             const SizedBox(width: 3),
                                             Text(
@@ -281,7 +288,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                                     fontSize: 9.5,
                                                     fontWeight: FontWeight.w800,
                                                     color: const Color(
-                                                      0xFFFDE68A,
+                                                      0xFFFEF08A,
                                                     ),
                                                     letterSpacing: 0.3,
                                                   ),
@@ -307,7 +314,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                         text: TextSpan(
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 10.5,
-                                            color: const Color(0xFF94A3B8),
+                                            color: const Color(0xFFDCFCE7),
                                           ),
                                           children: [
                                             const TextSpan(text: 'Mulai '),
@@ -317,7 +324,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                                   GoogleFonts.plusJakartaSans(
                                                     fontWeight: FontWeight.w800,
                                                     color: const Color(
-                                                      0xFFFBBF24,
+                                                      0xFFFDE047,
                                                     ),
                                                   ),
                                             ),
@@ -333,20 +340,20 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                 ),
                                 const SizedBox(width: 12),
 
-                                // Yellow Action Pill Button
+                                // Crisp White Action Pill Button
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 9,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF59E0B),
+                                    color: Colors.white,
                                     borderRadius: BorderRadius.circular(20),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(
-                                          0xFFF59E0B,
-                                        ).withValues(alpha: 0.3),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
@@ -360,14 +367,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF1E293B),
+                                          color: const Color(0xFF15803D),
                                         ),
                                       ),
                                       const SizedBox(width: 4),
                                       const Icon(
                                         Icons.arrow_forward_rounded,
                                         size: 14,
-                                        color: Color(0xFF1E293B),
+                                        color: Color(0xFF15803D),
                                       ),
                                     ],
                                   ),
@@ -501,17 +508,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                               : const Color(0xFF475569),
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Container(
-                                        width: 4,
-                                        height: 4,
-                                        decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? Colors.white
-                                              : const Color(0xFFCBD5E1),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
                                     ],
                                   ),
                                 ),
@@ -533,10 +529,40 @@ class _BerandaScreenState extends State<BerandaScreen> {
                               : 0;
                           final currentDay = cateringList.isNotEmpty
                               ? cateringList[selectedIdx]
-                              : dummySchedules[0];
+                              : DaySchedule(
+                                  dayName: 'Sen',
+                                  dayNumber: DateTime.now().day,
+                                  meals: const [],
+                                );
+
+                          if (currentDay.meals.isEmpty) {
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 20,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Text(
+                                'Belum ada menu terjadwal untuk hari ini',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF64748B),
+                                ),
+                              ),
+                            );
+                          }
 
                           return Column(
-                            children: currentDay.meals.map((meal) {
+                            children: currentDay.meals.take(2).map((meal) {
                               final isLunch = meal.slotType == 'Makan Siang';
 
                               return GestureDetector(
@@ -704,14 +730,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            isSearching
-                                ? 'Hasil Pencarian (${filteredItems.length})'
-                                : 'Menu Populer Hari Ini',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textDark,
+                          Expanded(
+                            child: Text(
+                              isSearching
+                                  ? 'Hasil Pencarian (${filteredItems.length})'
+                                  : 'Menu Populer yang dapat dipesan hari ini',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textDark,
+                              ),
                             ),
                           ),
                           if (isSearching)
@@ -767,6 +795,47 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
+                                  color: const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (!isSearching && popularItems.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 28,
+                            horizontal: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 36,
+                                color: Color(0xFF94A3B8),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Belum ada menu yang dapat dipesan saat ini',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Cek jadwal menu atau lihat semua menu di halaman Galeri Menu.',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
                                   color: const Color(0xFF64748B),
                                 ),
                               ),

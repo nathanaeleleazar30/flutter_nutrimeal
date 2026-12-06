@@ -21,6 +21,7 @@ class PreferencesService {
       'qris_checkout_idempotency_fingerprint';
   static const String _keyQrisIdempotencyCustomerId =
       'qris_checkout_idempotency_customer_id';
+  static const String _keyMealAvailabilityMap = 'app_meal_availability_map';
 
   SharedPreferences? _prefs;
 
@@ -184,6 +185,34 @@ class PreferencesService {
       }
     } catch (_) {}
     return [];
+  }
+
+  Future<void> saveMealAvailabilityMap(
+    Map<String, Map<String, dynamic>> availabilityById,
+  ) async {
+    final prefs = await _safePrefs;
+    await prefs.setString(_keyMealAvailabilityMap, jsonEncode(availabilityById));
+  }
+
+  Future<Map<String, Map<String, dynamic>>> getMealAvailabilityMap() async {
+    final prefs = await _safePrefs;
+    final raw = prefs.getString(_keyMealAvailabilityMap);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        final result = <String, Map<String, dynamic>>{};
+        for (final entry in decoded.entries) {
+          if (entry.value is Map) {
+            result[entry.key.toString()] = Map<String, dynamic>.from(
+              entry.value as Map,
+            );
+          }
+        }
+        return result;
+      }
+    } catch (_) {}
+    return {};
   }
 
   // Clear all non-sensitive preferences

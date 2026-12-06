@@ -13,12 +13,14 @@ class PaymentApiException implements Exception {
   final String? errorCode;
   final String message;
   final QrisPayment? payment;
+  final String? nextAvailableLabel;
 
   const PaymentApiException({
     this.statusCode,
     this.errorCode,
     required this.message,
     this.payment,
+    this.nextAvailableLabel,
   });
 
   bool get isUnauthorized => statusCode == 401;
@@ -290,6 +292,28 @@ class PaymentService {
 
     final serverErrorCode = decoded['code']?.toString();
     final serverMessage = decoded['message']?.toString();
+
+    String? nextAvail;
+    final availObj = decoded['availability'] is Map
+        ? Map<String, dynamic>.from(decoded['availability'] as Map)
+        : (rawData is Map && rawData['availability'] is Map)
+        ? Map<String, dynamic>.from(rawData['availability'] as Map)
+        : decoded;
+    final rawLabel =
+        availObj['next_available_label'] ??
+        decoded['next_available_label'] ??
+        decoded['next_available'];
+    if (rawLabel != null && rawLabel.toString().trim().isNotEmpty) {
+      nextAvail = rawLabel.toString().trim();
+    } else {
+      final d = availObj['next_available_day']?.toString().trim() ?? '';
+      final dt = availObj['next_available_date_label']?.toString().trim() ?? '';
+      final tm = availObj['next_available_time']?.toString().trim() ?? '';
+      final datePart = [d, dt].where((s) => s.isNotEmpty).join(', ');
+      final full = [datePart, tm].where((s) => s.isNotEmpty).join(' • ');
+      if (full.isNotEmpty) nextAvail = full;
+    }
+
     final fallbackMessage = response.statusCode == 401
         ? 'Sesi login berakhir atau belum terautentikasi. Silakan login kembali.'
         : 'Gagal memproses pembayaran (${response.statusCode}).';
@@ -301,6 +325,7 @@ class PaymentService {
           ? serverMessage
           : fallbackMessage,
       payment: parsedPayment,
+      nextAvailableLabel: nextAvail,
     );
   }
 }

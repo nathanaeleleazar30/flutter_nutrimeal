@@ -15,6 +15,7 @@ import 'package:frontend_nutrimeal/core/constants/api_config.dart';
 import 'package:frontend_nutrimeal/data/local/preferences/preferences_service.dart';
 import 'package:frontend_nutrimeal/data/models/qris_payment.dart';
 import 'package:frontend_nutrimeal/screens/checkout_screen.dart';
+import 'package:frontend_nutrimeal/screens/menu/menu_detail_screen.dart';
 import 'package:frontend_nutrimeal/screens/payment_status_screen.dart';
 import 'package:frontend_nutrimeal/services/payment_service.dart';
 
@@ -146,14 +147,9 @@ void main() {
         expect(controller.subtotal, 93000);
         expect(controller.tax, 4650);
 
-        final nonQris = controller.paymentOptions
-            .where((o) => o.id != 'qris')
-            .toList();
-        expect(nonQris, isNotEmpty);
-        for (final opt in nonQris) {
-          expect(opt.isEnabled, isFalse);
-          expect(opt.badge, 'Segera hadir');
-        }
+        expect(controller.paymentOptions.length, 1);
+        expect(controller.paymentOptions.first.id, 'qris');
+        expect(controller.paymentOptions.first.isEnabled, isTrue);
         controller.selectPaymentMethod('bca_va');
         expect(controller.selectedPaymentId, 'qris');
 
@@ -623,6 +619,93 @@ void main() {
         );
         expect(find.text('Makan Siang (Pagi/Siang)'), findsOneWidget);
         expect(find.text('Makan Malam (Sore/Malam)'), findsOneWidget);
+        expect(find.text('Checkout Sedang Tutup'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MenuItem availability disables MenuDetailScreen & CheckoutScreen with next_available_label',
+      (WidgetTester tester) async {
+        final unavailableMeal = MenuItem.fromJson({
+          'id': 'meal-unavail-1',
+          'name': 'Salmon Quinoa Khusus Rabu',
+          'category': 'Ikan',
+          'calories': 480,
+          'price': 55000,
+          'schedule': 'Rabu',
+          'delivery_time': '11:30 - 13:00 WIB',
+          'availability': {
+            'can_order_now': false,
+            'next_available_day': 'Rabu',
+            'next_available_date_label': '9 Des 2026',
+            'next_available_time': '00:00 - 12:00 WIB',
+            'next_available_label': 'Rabu, 9 Des 2026 • 00:00 - 12:00 WIB',
+          },
+        });
+
+        expect(unavailableMeal.canOrderNow, isFalse);
+        expect(
+          unavailableMeal.nextAvailableDisplay,
+          'Rabu, 9 Des 2026 • 00:00 - 12:00 WIB',
+        );
+
+        final menu = NutriMealMenuController();
+        await tester.pumpWidget(
+          _wrapScreen(
+            MenuDetailScreen(item: unavailableMeal),
+            menu: menu,
+            auth: _StubAuthController(),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Masukkan Keranjang'), findsNothing);
+        expect(
+          find.text('Rabu, 9 Des 2026 • 00:00 - 12:00 WIB'),
+          findsOneWidget,
+        );
+
+        // Bila item di keranjang tidak tersedia (can_order_now == false), CheckoutScreen menonaktifkan checkout
+        menu.addToCart(unavailableMeal);
+        menu.addSavedAddress(
+          const DeliveryAddress(
+            id: 'addr-1',
+            label: 'Rumah',
+            recipientName: 'Bintang',
+            phoneNumber: '081234567890',
+            area: 'Malang',
+            fullAddress: 'Jl. Soekarno Hatta No. 10, Malang',
+            deliveryNote: '',
+            addressType: 'Rumah',
+            isDefault: true,
+          ),
+        );
+
+        final mockClient = MockClient((req) async {
+          if (req.url.path.endsWith('/api/payments/active')) {
+            return http.Response(
+              jsonEncode({'success': true, 'data': null}),
+              200,
+            );
+          }
+          return http.Response('Not found', 404);
+        });
+
+        await tester.pumpWidget(
+          _wrapScreen(
+            CheckoutScreen(paymentService: PaymentService(client: mockClient)),
+            menu: menu,
+            auth: _StubAuthController(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(find.text('Waktu Checkout Ditutup'), findsOneWidget);
+        expect(
+          find.text('Jadwal tersedia: Rabu, 9 Des 2026 • 00:00 - 12:00 WIB'),
+          findsOneWidget,
+        );
         expect(find.text('Checkout Sedang Tutup'), findsOneWidget);
       },
     );

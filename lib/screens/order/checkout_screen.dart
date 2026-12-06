@@ -55,6 +55,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
 
   CheckoutSlotsResponse? _checkoutSlots;
   String? _prepareError;
+  String? _closedNextAvailableLabel;
   Timer? _countdownTimer;
   Timer? _pollTimer;
 
@@ -255,21 +256,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     } on PaymentApiException catch (e) {
       if (!mounted) return;
       if (e.isUnauthorized) {
-        if (e.isCheckoutWindowClosed) {
-          final latestSlots = await _paymentService.fetchCheckoutSlots(
-            authToken: token,
-          );
-          if (!mounted) return;
-          menu.syncSelectedDeliverySlot(latestSlots);
-          setState(() {
-            _isPreparingQris = false;
-            _isCheckoutWindowClosed = true;
-            _checkoutSlots = latestSlots;
-            _prepareError = e.message;
-          });
-          return;
-        }
-
         setState(() {
           _isPreparingQris = false;
           _prepareError = e.message;
@@ -278,6 +264,19 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       }
     } catch (_) {
       // Lanjutkan ke pembuatan QRIS dengan idempotency key
+    }
+
+    // 1a. Pastikan tidak ada item di keranjang yang can_order_now == false
+    if (!_isSubscriptionOrder && menu.hasUnavailableCartItems) {
+      final firstUnavailable = menu.unavailableCartItems.first.item;
+      setState(() {
+        _isPreparingQris = false;
+        _isCheckoutWindowClosed = true;
+        _closedNextAvailableLabel = firstUnavailable.nextAvailableDisplay;
+        _prepareError =
+            'Menu "${firstUnavailable.name}" belum dapat dipesan saat ini.';
+      });
+      return;
     }
 
     // 1b. Cek status slot waktu checkout untuk order menu satuan
@@ -377,6 +376,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     setState(() {
       _isPreparingQris = true;
       _prepareError = null;
+      _closedNextAvailableLabel = null;
       _isCheckoutWindowClosed = false;
       _needsProfileCompletion = false;
       _isEmptyCartError = false;
@@ -516,6 +516,11 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             _isPreparingQris = false;
             _isCheckoutWindowClosed = true;
             _checkoutSlots = latestSlots;
+            _closedNextAvailableLabel =
+                e.nextAvailableLabel ??
+                (menu.hasUnavailableCartItems
+                    ? menu.unavailableCartItems.first.item.nextAvailableDisplay
+                    : null);
             _prepareError = e.message;
           });
           return;
@@ -1327,11 +1332,14 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     final menu = context.watch<NutriMealMenuController>();
     final slots = _checkoutSlots;
     final selectedSlot = slots?.findByBatch(menu.selectedDeliveryBatch);
+    final hasUnavailableItems =
+        !_isSubscriptionOrder && menu.hasUnavailableCartItems;
     final canRetryCheckout =
-        !_isCheckoutWindowClosed ||
-        (slots != null &&
-            slots.hasOpenSlot &&
-            (selectedSlot?.isOpen ?? false));
+        !hasUnavailableItems &&
+        (!_isCheckoutWindowClosed ||
+            (slots != null &&
+                slots.hasOpenSlot &&
+                (selectedSlot?.isOpen ?? false)));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -1377,6 +1385,32 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     height: 1.45,
                   ),
                 ),
+                if (_isCheckoutWindowClosed &&
+                    (_closedNextAvailableLabel != null ||
+                        hasUnavailableItems)) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Text(
+                      'Jadwal tersedia: ${_closedNextAvailableLabel ?? menu.unavailableCartItems.first.item.nextAvailableDisplay}',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,

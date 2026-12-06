@@ -76,12 +76,6 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
                         setState(() => _selectedMethod = 'qris');
                       },
                     ),
-                    const SizedBox(height: 12),
-
-                    // Metode lain yang masih disabled ("Segera hadir")
-                    ...controller.paymentOptions
-                        .where((opt) => opt.id != 'qris')
-                        .map(_buildUnavailableMethodCard),
                   ],
                 ),
               ),
@@ -320,78 +314,6 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
               ),
             )
           : null,
-    );
-  }
-
-  Widget _buildUnavailableMethodCard(PaymentOption option) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Opacity(
-        opacity: 0.65,
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                option.icon,
-                color: const Color(0xFF64748B),
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    option.name,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    option.subtitle,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                option.badge ?? 'Segera hadir',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF475569),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

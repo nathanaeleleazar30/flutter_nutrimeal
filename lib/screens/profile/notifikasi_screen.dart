@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
+import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../services/api_service.dart';
 import '../../services/notification_service.dart';
@@ -60,6 +61,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         _notifications = merged;
         _isLoading = false;
       });
+      context.read<NutriMealMenuController>().setUnreadNotificationCount(
+        _unreadCount,
+      );
     }
   }
 
@@ -148,27 +152,29 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
   Future<void> _markAllAsRead() async {
     final auth = context.read<AuthController>();
+    final menuController = context.read<NutriMealMenuController>();
     final customerId = auth.customerId;
     if (customerId != null && customerId.isNotEmpty) {
       await ApiService.instance.markAllNotificationsAsRead(customerId);
     }
     await NotificationService.instance.markAllSavedRead(customerId);
+    if (!mounted) return;
     setState(() {
       for (final n in _notifications) {
         n['is_read'] = true;
       }
     });
-    if (mounted) {
-      CenterFeedbackToast.showSuccess(
-        context,
-        message: 'Semua notifikasi telah ditandai sebagai dibaca',
-      );
-    }
+    menuController.setUnreadNotificationCount(0);
+    CenterFeedbackToast.showSuccess(
+      context,
+      message: 'Semua notifikasi telah ditandai sebagai dibaca',
+    );
   }
 
   Future<void> _markSingleAsRead(Map<String, dynamic> item) async {
     if (item['is_read'] == true || item['is_read'] == 1) return;
     final auth = context.read<AuthController>();
+    final menuController = context.read<NutriMealMenuController>();
     final customerId = auth.customerId ?? '';
     final id = item['id'];
     if (id != null && customerId.isNotEmpty) {
@@ -180,9 +186,11 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     if (id != null) {
       await NotificationService.instance.markSingleSavedRead(customerId, id);
     }
+    if (!mounted) return;
     setState(() {
       item['is_read'] = true;
     });
+    menuController.setUnreadNotificationCount(_unreadCount);
   }
 
   List<Map<String, dynamic>> get _filteredNotifications {

@@ -33,20 +33,38 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
     }
   }
 
-  void _handleAddToCart() {
+  MenuItem _resolvedItem(BuildContext context) {
+    final items = context.watch<NutriMealMenuController>().allMenuItems;
+    for (final m in items) {
+      if (m.id == widget.item.id) return m;
+    }
+    return widget.item;
+  }
+
+  void _handleAddToCart(MenuItem item) {
+    if (!item.canOrderNow) {
+      CenterFeedbackToast.showError(
+        context,
+        message: 'Menu ini belum dapat dipesan. Tersedia: ${item.nextAvailableDisplay}',
+      );
+      return;
+    }
     final menuController = context.read<NutriMealMenuController>();
-    menuController.addToCart(widget.item, quantity: _quantity);
+    menuController.addToCart(item, quantity: _quantity);
 
     // Feedback notifikasi ringkas berwarna putih, agak samar, dan perlahan menghilang
     CenterFeedbackToast.showSuccess(
       context,
-      message: '$_quantity x ${widget.item.name} masuk keranjang',
+      message: '$_quantity x ${item.name} masuk keranjang',
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final cartCount = context.watch<NutriMealMenuController>().cartItemCount;
+    final menuController = context.watch<NutriMealMenuController>();
+    final cartCount = menuController.cartItemCount;
+    final currentItem = _resolvedItem(context);
+    final canOrderNow = currentItem.canOrderNow;
 
     return Scaffold(
       backgroundColor: const Color(0xFFD6F0D8),
@@ -408,7 +426,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                         _buildInfoRow(
                           icon: Icons.calendar_today_rounded,
                           title: 'Jadwal Tersedia',
-                          subtitle: widget.item.schedule,
+                          subtitle: currentItem.schedule,
                         ),
                         const SizedBox(height: 14),
 
@@ -416,8 +434,43 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                         _buildInfoRow(
                           icon: Icons.local_shipping_outlined,
                           title: 'Waktu Pengiriman',
-                          subtitle: widget.item.deliverySessionDetail,
+                          subtitle: currentItem.deliverySessionDetail,
                         ),
+                        if (!canOrderNow) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.schedule_rounded,
+                                  size: 18,
+                                  color: Color(0xFFB45309),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Menu belum masuk jam pesan saat ini. Tersedia: ${currentItem.nextAvailableDisplay}',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF92400E),
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 24),
                       ],
                     ),
@@ -485,7 +538,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        onPressed: _decrement,
+                        onPressed: canOrderNow ? _decrement : null,
                         icon: const Icon(Icons.remove_rounded, size: 16),
                         color: AppColors.textDark,
                         padding: EdgeInsets.zero,
@@ -501,12 +554,14 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.textDark,
+                            color: canOrderNow
+                                ? AppColors.textDark
+                                : AppColors.textMuted,
                           ),
                         ),
                       ),
                       IconButton(
-                        onPressed: _increment,
+                        onPressed: canOrderNow ? _increment : null,
                         icon: const Icon(Icons.add_rounded, size: 16),
                         color: AppColors.textDark,
                         padding: EdgeInsets.zero,
@@ -520,33 +575,40 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                 ),
                 const SizedBox(width: 10),
 
-                // Masukkan Keranjang Button (Tanpa logo keranjang & teks utuh tidak terpotong)
+                // Masukkan Keranjang Button (dinonaktifkan + tampilkan jadwal bila can_order_now == false)
                 Expanded(
                   child: SizedBox(
-                    height: 46,
+                    height: 48,
                     child: ElevatedButton(
-                      onPressed: _handleAddToCart,
+                      onPressed: canOrderNow
+                          ? () => _handleAddToCart(currentItem)
+                          : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryGreen,
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFFE2E8F0),
+                        disabledForegroundColor: const Color(0xFF475569),
                         elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'Masukkan Keranjang',
-                            maxLines: 1,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: 0.2,
-                            ),
+                        child: Text(
+                          canOrderNow
+                              ? 'Masukkan Keranjang'
+                              : currentItem.nextAvailableDisplay,
+                          maxLines: canOrderNow ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: canOrderNow ? 14 : 11,
+                            fontWeight: FontWeight.w800,
+                            color: canOrderNow
+                                ? Colors.white
+                                : const Color(0xFF475569),
+                            height: 1.2,
                           ),
                         ),
                       ),

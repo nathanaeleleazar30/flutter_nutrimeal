@@ -8,6 +8,7 @@ import '../data/models/checkout_slot.dart';
 import '../data/models/qris_payment.dart';
 import '../data/repositories/meal_repository.dart';
 import '../data/schedule_data.dart';
+import '../services/api_service.dart';
 import '../services/payment_service.dart';
 
 class NutritionInfo {
@@ -33,6 +34,103 @@ class NutritionInfo {
   }
 }
 
+class MealAvailability {
+  final bool canOrderNow;
+  final String? nextAvailableDay;
+  final String? nextAvailableDateLabel;
+  final String? nextAvailableTime;
+  final String? nextAvailableLabel;
+  final List<String> scheduledDays;
+  final String? session;
+
+  const MealAvailability({
+    required this.canOrderNow,
+    this.nextAvailableDay,
+    this.nextAvailableDateLabel,
+    this.nextAvailableTime,
+    this.nextAvailableLabel,
+    this.scheduledDays = const [],
+    this.session,
+  });
+
+  factory MealAvailability.fromJson(Map<String, dynamic> json) {
+    final rawCanOrder = json['can_order_now'];
+    bool canOrder;
+    if (rawCanOrder is bool) {
+      canOrder = rawCanOrder;
+    } else if (rawCanOrder is num) {
+      canOrder = rawCanOrder != 0;
+    } else if (rawCanOrder != null) {
+      final s = rawCanOrder.toString().trim().toLowerCase();
+      canOrder = s == 'true' || s == '1';
+    } else {
+      canOrder = true;
+    }
+
+    String? cleanStr(dynamic v) {
+      if (v == null) return null;
+      final s = v.toString().trim();
+      return s.isEmpty ? null : s;
+    }
+
+    List<String> parsedDays = [];
+    final rawDays = json['scheduled_days'];
+    if (rawDays is List) {
+      parsedDays = rawDays
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    } else if (rawDays is String && rawDays.trim().isNotEmpty) {
+      parsedDays = rawDays
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    return MealAvailability(
+      canOrderNow: canOrder,
+      nextAvailableDay: cleanStr(json['next_available_day']),
+      nextAvailableDateLabel: cleanStr(json['next_available_date_label']),
+      nextAvailableTime: cleanStr(json['next_available_time']),
+      nextAvailableLabel: cleanStr(json['next_available_label']),
+      scheduledDays: parsedDays,
+      session: cleanStr(json['session']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'can_order_now': canOrderNow,
+    'next_available_day': nextAvailableDay,
+    'next_available_date_label': nextAvailableDateLabel,
+    'next_available_time': nextAvailableTime,
+    'next_available_label': nextAvailableLabel,
+    'scheduled_days': scheduledDays,
+    'session': session,
+  };
+
+  String get formattedNextAvailableText {
+    if (nextAvailableLabel != null && nextAvailableLabel!.trim().isNotEmpty) {
+      return nextAvailableLabel!.trim();
+    }
+    final dateParts = <String>[
+      if (nextAvailableDay != null && nextAvailableDay!.trim().isNotEmpty)
+        nextAvailableDay!.trim(),
+      if (nextAvailableDateLabel != null &&
+          nextAvailableDateLabel!.trim().isNotEmpty)
+        nextAvailableDateLabel!.trim(),
+    ];
+    final dateStr = dateParts.join(', ');
+    final timeStr = nextAvailableTime?.trim() ?? '';
+    if (dateStr.isNotEmpty && timeStr.isNotEmpty) {
+      return '$dateStr • $timeStr';
+    }
+    if (dateStr.isNotEmpty) return dateStr;
+    if (timeStr.isNotEmpty) return timeStr;
+    return 'Belum dijadwalkan';
+  }
+}
+
 class MenuItem {
   final String id;
   final String name;
@@ -46,6 +144,7 @@ class MenuItem {
   final String deliveryTime;
   final int? discountPercent;
   final NutritionInfo nutrition;
+  final MealAvailability? availability;
 
   const MenuItem({
     required this.id,
@@ -60,7 +159,31 @@ class MenuItem {
     required this.deliveryTime,
     this.discountPercent,
     required this.nutrition,
+    this.availability,
   });
+
+  bool get canOrderNow => availability?.canOrderNow ?? true;
+
+  String get nextAvailableDisplay =>
+      availability?.formattedNextAvailableText ?? 'Belum dijadwalkan';
+
+  MenuItem copyWith({MealAvailability? availability}) {
+    return MenuItem(
+      id: id,
+      name: name,
+      category: category,
+      calories: calories,
+      price: price,
+      imageUrl: imageUrl,
+      description: description,
+      tags: tags,
+      schedule: schedule,
+      deliveryTime: deliveryTime,
+      discountPercent: discountPercent,
+      nutrition: nutrition,
+      availability: availability ?? this.availability,
+    );
+  }
 
   factory MenuItem.fromJson(Map<String, dynamic> json, {String? baseUrl}) {
     List<String> parsedTags = [];
@@ -89,6 +212,11 @@ class MenuItem {
     final rawDiscount = json['discount_percent'] ?? json['discountPercent'];
     final disc = int.tryParse(rawDiscount?.toString() ?? '0') ?? 0;
 
+    final rawAvail = json['availability'];
+    final MealAvailability? parsedAvailability = rawAvail is Map
+        ? MealAvailability.fromJson(Map<String, dynamic>.from(rawAvail))
+        : null;
+
     return MenuItem(
       id:
           json['id']?.toString() ??
@@ -114,10 +242,17 @@ class MenuItem {
         fat: json['fat']?.toString() ?? '10g',
         carbs: json['carbs']?.toString() ?? '45g',
       ),
+      availability: parsedAvailability,
     );
   }
 
   bool get isDinnerDelivery {
+    final sessionLower = (availability?.session ?? '').trim().toLowerCase();
+    if (sessionLower.isNotEmpty && !isBothSessionsDelivery) {
+      return sessionLower.contains('malam') ||
+          sessionLower.contains('sore') ||
+          sessionLower.contains('dinner');
+    }
     final lower = deliveryTime.toLowerCase();
     return (lower.contains('malam') ||
             lower.contains('sore') ||
@@ -129,6 +264,23 @@ class MenuItem {
   }
 
   bool get isBothSessionsDelivery {
+    final sessionLower = (availability?.session ?? '').trim().toLowerCase();
+    if (sessionLower.isNotEmpty) {
+      final sLunch =
+          sessionLower.contains('siang') ||
+          sessionLower.contains('pagi') ||
+          sessionLower.contains('lunch');
+      final sDinner =
+          sessionLower.contains('malam') ||
+          sessionLower.contains('sore') ||
+          sessionLower.contains('dinner');
+      if ((sLunch && sDinner) ||
+          sessionLower.contains('semua sesi') ||
+          sessionLower.contains('both')) {
+        return true;
+      }
+      if (sLunch || sDinner) return false;
+    }
     final lower = deliveryTime.toLowerCase();
     final hasLunch =
         lower.contains('siang') ||
@@ -143,6 +295,15 @@ class MenuItem {
         lower.contains('18:') ||
         lower.contains('19:');
     return (hasLunch && hasDinner) || lower.contains('semua sesi');
+  }
+
+  bool isScheduledOnDay(String day) {
+    final days = availability?.scheduledDays ?? const [];
+    if (days.isNotEmpty) {
+      final target = day.trim().toLowerCase();
+      return days.any((d) => d.trim().toLowerCase() == target);
+    }
+    return matchesScheduleForDay(schedule, day);
   }
 
   String get deliverySessionLabel {
@@ -378,6 +539,7 @@ class NutriMealMenuController extends ChangeNotifier {
           ..clear()
           ..addAll(localMeals);
         _syncDynamicCategories(localMeals);
+        _syncCartItemsAvailability();
         _menuLoadedFromApi = true;
         notifyListeners();
         debugPrint(
@@ -396,6 +558,7 @@ class NutriMealMenuController extends ChangeNotifier {
           ..clear()
           ..addAll(meals);
         _syncDynamicCategories(meals);
+        _syncCartItemsAvailability();
         _menuLoadedFromApi = true;
         notifyListeners();
         debugPrint(
@@ -423,7 +586,6 @@ class NutriMealMenuController extends ChangeNotifier {
       if (success) {
         _lastSyncUtcMillis = await _prefsService.getLastCacheSyncUtcMillis();
         _menuError = null;
-        await fetchMenusByDay(_selectedMenuDay, silent: true);
       } else {
         if (_menuItems.isEmpty) {
           _menuError =
@@ -444,6 +606,48 @@ class NutriMealMenuController extends ChangeNotifier {
   void dispose() {
     _mealsSubscription?.cancel();
     super.dispose();
+  }
+
+  int _unreadNotificationCount = 0;
+  int get unreadNotificationCount => _unreadNotificationCount;
+
+  void setUnreadNotificationCount(int count) {
+    final safe = count < 0 ? 0 : count;
+    if (_unreadNotificationCount == safe) return;
+    _unreadNotificationCount = safe;
+    notifyListeners();
+  }
+
+  Future<void> refreshUnreadNotificationCount(String? customerId) async {
+    List<Map<String, dynamic>> remoteList = [];
+    try {
+      remoteList = await ApiService.instance.fetchNotifications(
+        customerId ?? '',
+      );
+    } catch (_) {}
+
+    List<Map<String, dynamic>> savedList = [];
+    try {
+      final accountKey = (customerId ?? '').trim().isNotEmpty
+          ? customerId!.trim()
+          : 'guest';
+      savedList = await _prefsService.getNotificationsForAccount(accountKey);
+    } catch (_) {}
+
+    final merged = <Map<String, dynamic>>[];
+    final seenIds = <String>{};
+    for (final item in [...savedList, ...remoteList]) {
+      final key =
+          '${item['id'] ?? ''}_${item['order_id'] ?? ''}_${item['title'] ?? ''}';
+      if (seenIds.add(key)) {
+        merged.add(Map<String, dynamic>.from(item));
+      }
+    }
+
+    final count = merged
+        .where((n) => n['is_read'] != true && n['is_read'] != 1)
+        .length;
+    setUnreadNotificationCount(count);
   }
 
   // Navigation State
@@ -500,6 +704,16 @@ class NutriMealMenuController extends ChangeNotifier {
   final Map<String, List<MenuItem>> _mealsByDay = {};
   bool _isLoadingDayMenu = false;
   bool get isLoadingDayMenu => _isLoadingDayMenu;
+
+  List<MenuItem> getMealsForScheduleDay(String day) {
+    final cached = _mealsByDay[day];
+    if (cached != null) {
+      return cached;
+    }
+    return _menuItems.where((m) => m.isScheduledOnDay(day)).toList();
+  }
+
+  bool hasFetchedScheduleDay(String day) => _mealsByDay.containsKey(day);
 
   Future<void> selectMenuDay(String day) async {
     if (!menuWeekDays.contains(day)) return;
@@ -757,27 +971,24 @@ class NutriMealMenuController extends ChangeNotifier {
 
   List<MenuItem> get popularMenuItems {
     if (_menuItems.isEmpty) return [];
+    final available = _menuItems.where((i) => i.canOrderNow).toList();
     if (_menuLoadedFromApi) {
-      // Gunakan 4 item pertama dari API sebagai item populer
-      return _menuItems.take(4).toList();
+      // Hanya tampilkan menu yang dapat dipesan hari ini (canOrderNow == true)
+      return available.take(4).toList();
     }
+    if (available.isEmpty) return [];
     // Fallback ke item hard-coded
-    MenuItem safeAt(int idx) => _menuItems[idx.clamp(0, _menuItems.length - 1)];
+    MenuItem safeAt(int idx) => available[idx.clamp(0, available.length - 1)];
     return [
-      _menuItems.firstWhere((i) => i.id == 'item-3', orElse: () => safeAt(0)),
-      _menuItems.firstWhere((i) => i.id == 'item-4', orElse: () => safeAt(1)),
-      _menuItems.firstWhere((i) => i.id == 'item-5', orElse: () => safeAt(2)),
-      _menuItems.firstWhere((i) => i.id == 'item-6', orElse: () => safeAt(3)),
+      available.firstWhere((i) => i.id == 'item-3', orElse: () => safeAt(0)),
+      available.firstWhere((i) => i.id == 'item-4', orElse: () => safeAt(1)),
+      available.firstWhere((i) => i.id == 'item-5', orElse: () => safeAt(2)),
+      available.firstWhere((i) => i.id == 'item-6', orElse: () => safeAt(3)),
     ];
   }
 
   List<MenuItem> get filteredMenuItems {
-    final sourceItems = _mealsByDay[_selectedMenuDay] ?? _menuItems;
-    return sourceItems.where((item) {
-      final matchesDay = MenuItem.matchesScheduleForDay(
-        item.schedule,
-        _selectedMenuDay,
-      );
+    return _menuItems.where((item) {
       final matchesCategory =
           _selectedCategory == 'Semua' ||
           item.category.toLowerCase() == _selectedCategory.toLowerCase();
@@ -785,7 +996,7 @@ class NutriMealMenuController extends ChangeNotifier {
           _searchQuery.isEmpty ||
           item.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           item.description.toLowerCase().contains(_searchQuery.toLowerCase());
-      return matchesDay && matchesCategory && matchesQuery;
+      return matchesCategory && matchesQuery;
     }).toList();
   }
 
@@ -822,6 +1033,27 @@ class NutriMealMenuController extends ChangeNotifier {
 
   List<CartItem> get cartItems => List.unmodifiable(_cartItems);
 
+  List<CartItem> get unavailableCartItems =>
+      _cartItems.where((c) => !c.item.canOrderNow).toList();
+
+  bool get hasUnavailableCartItems => unavailableCartItems.isNotEmpty;
+
+  void _syncCartItemsAvailability() {
+    if (_cartItems.isEmpty || _menuItems.isEmpty) return;
+    final byId = {for (final m in _menuItems) m.id: m};
+    for (int i = 0; i < _cartItems.length; i++) {
+      final current = _cartItems[i];
+      final refreshed = byId[current.item.id];
+      if (refreshed != null) {
+        _cartItems[i] = CartItem(
+          item: refreshed,
+          quantity: current.quantity,
+          note: current.note,
+        );
+      }
+    }
+  }
+
   int get cartItemCount => _cartItems.fold(0, (sum, i) => sum + i.quantity);
   int get totalItems => cartItemCount;
 
@@ -842,7 +1074,9 @@ class NutriMealMenuController extends ChangeNotifier {
         final existing =
             _menuItems.where((m) => m.id == item.meal.id).firstOrNull ??
             item.meal;
-        addToCart(existing, quantity: item.quantity);
+        if (existing.canOrderNow) {
+          addToCart(existing, quantity: item.quantity);
+        }
       }
     }
     notifyListeners();
@@ -1413,30 +1647,6 @@ class NutriMealMenuController extends ChangeNotifier {
       badge: 'Aktif',
       icon: Icons.qr_code_2_rounded,
       isEnabled: true,
-    ),
-    PaymentOption(
-      id: 'gopay',
-      name: 'GoPay / E-Wallet Langsung',
-      subtitle: 'Tautan akun e-wallet sedang disiapkan',
-      badge: 'Segera hadir',
-      icon: Icons.account_balance_wallet_rounded,
-      isEnabled: false,
-    ),
-    PaymentOption(
-      id: 'bca_va',
-      name: 'BCA Virtual Account',
-      subtitle: 'Transfer otomatis via BCA',
-      badge: 'Segera hadir',
-      icon: Icons.account_balance_rounded,
-      isEnabled: false,
-    ),
-    PaymentOption(
-      id: 'mandiri_va',
-      name: 'Mandiri Virtual Account',
-      subtitle: 'Transfer otomatis via Mandiri',
-      badge: 'Segera hadir',
-      icon: Icons.account_balance_rounded,
-      isEnabled: false,
     ),
   ];
 
