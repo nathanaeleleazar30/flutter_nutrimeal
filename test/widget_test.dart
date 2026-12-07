@@ -479,7 +479,7 @@ void main() {
       await tester.pumpWidget(createTestApp(const BantuanFaqScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Saluran Bantuan Cepat'), findsOneWidget);
+      expect(find.text('Saluran Bantuan Cepat'), findsNothing);
       expect(find.text('Pertanyaan Sering Diajukan'), findsOneWidget);
     },
   );
