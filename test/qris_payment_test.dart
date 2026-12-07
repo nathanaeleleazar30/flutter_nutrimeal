@@ -13,6 +13,7 @@ import 'package:frontend_nutrimeal/controllers/auth_controller.dart';
 import 'package:frontend_nutrimeal/controllers/menu_controller.dart';
 import 'package:frontend_nutrimeal/core/constants/api_config.dart';
 import 'package:frontend_nutrimeal/data/local/preferences/preferences_service.dart';
+import 'package:frontend_nutrimeal/data/models/checkout_slot.dart';
 import 'package:frontend_nutrimeal/data/models/qris_payment.dart';
 import 'package:frontend_nutrimeal/screens/checkout_screen.dart';
 import 'package:frontend_nutrimeal/screens/menu/menu_detail_screen.dart';
@@ -139,13 +140,14 @@ void main() {
 
   group('NutriMealMenuController QRIS rules & UUID persistence', () {
     testWidgets(
-      'removes 93000 tax hack, disables non-QRIS, and persists idempotency UUID v4 cleanly',
+      'removes tax (tax == 0), disables non-QRIS, and persists idempotency UUID v4 cleanly',
       (WidgetTester tester) async {
         final controller = NutriMealMenuController();
         controller.addToCart(_sampleMeal(id: 'meal-93', price: 93000));
 
         expect(controller.subtotal, 93000);
-        expect(controller.tax, 4650);
+        expect(controller.tax, 0);
+        expect(controller.grandTotal, 103000);
 
         expect(controller.paymentOptions.length, 1);
         expect(controller.paymentOptions.first.id, 'qris');
@@ -483,15 +485,15 @@ void main() {
                   {
                     'batch': 'Pagi/Siang',
                     'label': 'Makan Siang',
-                    'cutoff_window': '00:00–12:00 WIB',
-                    'delivery_schedule': '11:30 - 13:00 WIB',
+                    'cutoff_window': '00:00–11:00 WIB',
+                    'delivery_schedule': '12:00 - 13:00 WIB',
                     'is_open': false,
                   },
                   {
                     'batch': 'Sore/Malam',
                     'label': 'Makan Malam',
-                    'cutoff_window': '13:00–18:30 WIB',
-                    'delivery_schedule': '18:00 - 19:30 WIB',
+                    'cutoff_window': '13:00–17:00 WIB',
+                    'delivery_schedule': '18:00 - 19:00 WIB',
                     'is_open': true,
                   },
                 ],
@@ -508,7 +510,7 @@ void main() {
               'success': false,
               'code': 'CHECKOUT_WINDOW_CLOSED',
               'message':
-                  'Sesi checkout sedang tutup. Silakan pesan pada jam 00:00–12:00 WIB atau 13:00–18:30 WIB.',
+                  'Sesi checkout sedang tutup. Silakan pesan pada jam 00:00–11:00 WIB atau 13:00–17:00 WIB.',
             }),
             400,
             headers: {'content-type': 'application/json; charset=utf-8'},
@@ -531,7 +533,7 @@ void main() {
           customerPhone: '081234',
           customerAddress: 'Jl. Malang',
           deliveryBatch: 'Sore/Malam',
-          deliverySchedule: '18:00 - 19:30 WIB',
+          deliverySchedule: '18:00 - 19:00 WIB',
           items: [
             {'meal_id': 'meal-1', 'qty': 1},
           ],
@@ -540,7 +542,7 @@ void main() {
       } on PaymentApiException catch (e) {
         expect(e.isCheckoutWindowClosed, isTrue);
         expect(capturedBody?['delivery_batch'], 'Sore/Malam');
-        expect(capturedBody?['delivery_schedule'], '18:00 - 19:30 WIB');
+        expect(capturedBody?['delivery_schedule'], '18:00 - 19:00 WIB');
       }
     });
 
@@ -580,15 +582,15 @@ void main() {
                     {
                       'batch': 'Pagi/Siang',
                       'label': 'Makan Siang',
-                      'cutoff_window': '00:00–12:00 WIB',
-                      'delivery_schedule': '11:30 - 13:00 WIB',
+                      'cutoff_window': '00:00–11:00 WIB',
+                      'delivery_schedule': '12:00 - 13:00 WIB',
                       'is_open': false,
                     },
                     {
                       'batch': 'Sore/Malam',
                       'label': 'Makan Malam',
-                      'cutoff_window': '13:00–18:30 WIB',
-                      'delivery_schedule': '18:00 - 19:30 WIB',
+                      'cutoff_window': '13:00–17:00 WIB',
+                      'delivery_schedule': '18:00 - 19:00 WIB',
                       'is_open': false,
                     },
                   ],
@@ -633,20 +635,20 @@ void main() {
           'calories': 480,
           'price': 55000,
           'schedule': 'Rabu',
-          'delivery_time': '11:30 - 13:00 WIB',
+          'delivery_time': '12:00 - 13:00 WIB',
           'availability': {
             'can_order_now': false,
             'next_available_day': 'Rabu',
             'next_available_date_label': '9 Des 2026',
-            'next_available_time': '00:00 - 12:00 WIB',
-            'next_available_label': 'Rabu, 9 Des 2026 • 00:00 - 12:00 WIB',
+            'next_available_time': '00:00 - 11:00 WIB',
+            'next_available_label': 'Rabu, 9 Des 2026 • 00:00 - 11:00 WIB',
           },
         });
 
         expect(unavailableMeal.canOrderNow, isFalse);
         expect(
           unavailableMeal.nextAvailableDisplay,
-          'Rabu, 9 Des 2026 • 00:00 - 12:00 WIB',
+          'Rabu, 9 Des 2026 • 00:00 - 11:00 WIB',
         );
 
         final menu = NutriMealMenuController();
@@ -661,7 +663,7 @@ void main() {
 
         expect(find.text('Masukkan Keranjang'), findsNothing);
         expect(
-          find.text('Rabu, 9 Des 2026 • 00:00 - 12:00 WIB'),
+          find.text('Rabu, 9 Des 2026 • 00:00 - 11:00 WIB'),
           findsOneWidget,
         );
 
@@ -703,11 +705,86 @@ void main() {
 
         expect(find.text('Waktu Checkout Ditutup'), findsOneWidget);
         expect(
-          find.text('Jadwal tersedia: Rabu, 9 Des 2026 • 00:00 - 12:00 WIB'),
+          find.text('Jadwal tersedia: Rabu, 9 Des 2026 • 00:00 - 11:00 WIB'),
           findsOneWidget,
         );
         expect(find.text('Checkout Sedang Tutup'), findsOneWidget);
       },
     );
+
+    test(
+      'CheckoutSlotsResponse.fallbackFromWibNow enforces 00:00-11:00 & 13:00-17:00 WIB',
+      () {
+        // 11:00 WIB == 04:00 UTC (Lunch OPEN, Delivery 12:00 - 13:00 WIB)
+        final at1100 = CheckoutSlotsResponse.fallbackFromWibNow(
+          nowUtc: DateTime.utc(2026, 12, 7, 4, 0),
+        );
+        final lunch1100 = at1100.findByBatch('Pagi/Siang')!;
+        expect(lunch1100.isOpen, isTrue);
+        expect(lunch1100.cutoffWindow, '00:00–11:00 WIB');
+        expect(lunch1100.deliverySchedule, '12:00 - 13:00 WIB');
+
+        // 11:01 WIB == 04:01 UTC (Lunch CLOSED)
+        final at1101 = CheckoutSlotsResponse.fallbackFromWibNow(
+          nowUtc: DateTime.utc(2026, 12, 7, 4, 1),
+        );
+        expect(at1101.findByBatch('Pagi/Siang')?.isOpen, isFalse);
+
+        // 17:00 WIB == 10:00 UTC (Dinner OPEN, Delivery 18:00 - 19:00 WIB)
+        final at1700 = CheckoutSlotsResponse.fallbackFromWibNow(
+          nowUtc: DateTime.utc(2026, 12, 7, 10, 0),
+        );
+        final dinner1700 = at1700.findByBatch('Sore/Malam')!;
+        expect(dinner1700.isOpen, isTrue);
+        expect(dinner1700.cutoffWindow, '13:00–17:00 WIB');
+        expect(dinner1700.deliverySchedule, '18:00 - 19:00 WIB');
+
+        // 17:01 WIB == 10:01 UTC (Dinner CLOSED)
+        final at1701 = CheckoutSlotsResponse.fallbackFromWibNow(
+          nowUtc: DateTime.utc(2026, 12, 7, 10, 1),
+        );
+        expect(at1701.findByBatch('Sore/Malam')?.isOpen, isFalse);
+      },
+    );
+
+    test(
+      'Cart persists per account across logout resetAllUserData and re-login syncAccountData',
+      () async {
+        final controller = NutriMealMenuController();
+        await controller.syncAccountData('user-a@nutrimeal.id');
+        controller.addToCart(_sampleMeal(id: 'meal-persist', price: 35000));
+        expect(controller.cartItemCount, 1);
+
+        // Biarkan async _persistCart menulis ke SharedPreferences
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        controller.resetAllUserData();
+        expect(controller.cartItemCount, 0);
+
+        await controller.syncAccountData('user-a@nutrimeal.id');
+        expect(controller.cartItemCount, 1);
+        expect(controller.cartItems.first.item.id, 'meal-persist');
+      },
+    );
+
+    test('MenuItem parses orderCount cleanly across backend keys', () {
+      final high = MenuItem.fromJson({
+        'id': 'meal-high',
+        'name': 'Salmon',
+        'price': 50000,
+        'calories': 420,
+        'order_count': 42,
+      });
+      final totalOrdersKey = MenuItem.fromJson({
+        'id': 'meal-alt',
+        'name': 'Salad',
+        'price': 35000,
+        'calories': 320,
+        'total_orders': 19,
+      });
+      expect(high.orderCount, 42);
+      expect(totalOrdersKey.orderCount, 19);
+      expect(high.orderCount > totalOrdersKey.orderCount, isTrue);
+    });
   });
 }

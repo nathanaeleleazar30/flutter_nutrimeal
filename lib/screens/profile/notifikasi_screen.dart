@@ -538,7 +538,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                             Flexible(
                               child: Text(
                                 item['delivery_schedule'] ??
-                                    'Langganan Aktif • Mulai Senin 11:30 WIB',
+                                    'Langganan Aktif • Mulai Senin 12:00 WIB',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,

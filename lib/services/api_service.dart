@@ -218,7 +218,7 @@ class ApiService {
     );
     payload['delivery_batch'] ??= batch;
     payload['delivery_schedule'] ??=
-        batch == 'Sore/Malam' ? '18:00 - 19:30 WIB' : '11:30 - 13:00 WIB';
+        batch == 'Sore/Malam' ? '18:00 - 19:00 WIB' : '12:00 - 13:00 WIB';
 
     final bodyJson = jsonEncode(payload);
     final headers = <String, String>{
@@ -331,7 +331,7 @@ class ApiService {
       'category': 'Pengantaran',
       'question': 'Kapan pesanan katering saya akan diantarkan?',
       'answer':
-          'Pesanan makan siang diantarkan pukul 11:00 - 12:30 WIB, sedangkan makan malam pukul 17:00 - 18:30 WIB.',
+          'Pesanan makan siang (batas checkout 00:00 - 11:00 WIB) diantarkan pukul 12:00 - 13:00 WIB, sedangkan makan malam (batas checkout 13:00 - 17:00 WIB) diantarkan pukul 18:00 - 19:00 WIB.',
       'is_active': 1,
     },
     {

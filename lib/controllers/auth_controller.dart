@@ -1,6 +1,7 @@
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -431,13 +432,15 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      if (kDebugMode)
+      if (kDebugMode) {
         print('[NutriMeal Auth] Membuka jendela resmi Google Sign-In...');
+      }
 
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) {
-        if (kDebugMode)
+        if (kDebugMode) {
           print('[NutriMeal Auth] Pengguna membatalkan pemilihan akun Google.');
+        }
         _isLoading = false;
         notifyListeners();
         return false;
@@ -447,15 +450,18 @@ class AuthController extends ChangeNotifier {
           await googleUser.authentication;
       final String? idToken = googleAuth.idToken;
 
-      if (idToken == null) {
-        _generalError = 'Gagal mendapatkan token dari Google. Coba lagi.';
+      if (idToken == null || idToken.trim().isEmpty) {
+        _generalError =
+            'Gagal mendapatkan idToken dari Google. Pastikan Web Client ID & SHA-1 Android sudah cocok di Google Cloud Console.';
+        await _googleSignIn.signOut().catchError((_) => null);
         _isLoading = false;
         notifyListeners();
         return false;
       }
 
-      if (kDebugMode)
+      if (kDebugMode) {
         print('[NutriMeal Auth] Akun Google terpilih: ${googleUser.email}');
+      }
 
       final resData = await _postToBackend(ApiConfig.candidateGoogleAuthUrls, {
         'idToken': idToken,
@@ -482,22 +488,29 @@ class AuthController extends ChangeNotifier {
       }
 
       final customerData = resData['data'];
-      _authToken = customerData?['token'];
-      _customerId = customerData?['customer']?['id'];
-      _currentUserName =
-          customerData?['customer']?['name'] ?? googleUser.displayName;
-      _currentUserEmail =
-          customerData?['customer']?['email'] ?? googleUser.email;
+      final customerObj = customerData is Map ? customerData['customer'] : null;
+      _authToken = customerData is Map ? customerData['token']?.toString() : null;
+      _applyCustomerData(customerObj);
+
+      _customerId ??= (customerObj is Map ? customerObj['id']?.toString() : null);
+      _currentUserName ??= googleUser.displayName ?? googleUser.email.split('@').first;
+      _currentUserEmail ??= googleUser.email;
+      if ((_customerAvatarUrl == null || _customerAvatarUrl!.trim().isEmpty) &&
+          googleUser.photoUrl != null &&
+          googleUser.photoUrl!.trim().isNotEmpty) {
+        _customerAvatarUrl = googleUser.photoUrl;
+      }
       _isLoggedIn = true;
       _selectedGoogleAccount = RealGoogleUser(
         name: _currentUserName ?? googleUser.displayName ?? 'Pengguna Google',
         email: _currentUserEmail ?? googleUser.email,
-        photoUrl: googleUser.photoUrl,
+        photoUrl: _customerAvatarUrl ?? googleUser.photoUrl,
       );
       _backendMessage = 'Tersambung via Akun Google Resmi';
 
-      if (kDebugMode)
+      if (kDebugMode) {
         print('[NutriMeal Auth] ✅ Google Sign-In berhasil: $_currentUserEmail');
+      }
 
       // Requirement 3.a: Simpan token Google / backend ke flutter_secure_storage
       if (_authToken != null) {
@@ -518,8 +531,35 @@ class AuthController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on PlatformException catch (e) {
+      final raw = '${e.code} ${e.message ?? ''} ${e.details ?? ''}';
+      if (kDebugMode) {
+        print('[NutriMeal Auth] PlatformException Google Sign-In: $raw');
+      }
+      await _googleSignIn.signOut().catchError((_) => null);
+      if (raw.contains('sign_in_canceled') || raw.contains('12501')) {
+        _generalError = null;
+      } else if (raw.contains('ApiException: 10') ||
+          raw.contains('DEVELOPER_ERROR')) {
+        _generalError =
+            'Konfigurasi Google Sign-In belum cocok (ApiException 10: SHA-1 / OAuth Client ID Android untuk package com.nutrimeal.app belum terdaftar di proyek GCP yang sama dengan Web Client ID).';
+      } else if (raw.contains('ApiException: 7') ||
+          raw.contains('network_error')) {
+        _generalError =
+            'Koneksi internet bermasalah saat menghubungi Google Sign-In.';
+      } else if (raw.contains('12500')) {
+        _generalError =
+            'Google Sign-In gagal (12500). Periksa OAuth Consent Screen / perbarui Google Play Services di perangkat.';
+      } else {
+        _generalError =
+            'Google Sign-In gagal (${e.code}): ${e.message ?? 'Terjadi kesalahan'}';
+      }
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
       if (kDebugMode) print('[NutriMeal Auth] Error Google Sign-In: $e');
+      await _googleSignIn.signOut().catchError((_) => null);
       _generalError = 'Google Sign-In error: $e';
       _isLoading = false;
       notifyListeners();
@@ -1013,6 +1053,235 @@ class AuthController extends ChangeNotifier {
       success: false,
       message: 'Tidak dapat terhubung ke server untuk memverifikasi OTP.',
     );
+  }
+
+  // =========================================================
+  // FORGOT PASSWORD VIA REAL EMAIL OTP
+  // =========================================================
+  Future<({bool success, String message})> sendForgotPasswordOtp({
+    required String email,
+  }) async {
+    final trimmedEmail = email.trim();
+    if (trimmedEmail.isEmpty) {
+      return (success: false, message: 'Email tidak boleh kosong.');
+    }
+
+    _isLoading = true;
+    _generalError = null;
+    notifyListeners();
+
+    try {
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+      final body = jsonEncode({'email': trimmedEmail});
+
+      for (final urlStr in ApiConfig.candidateForgotPasswordSendOtpUrls) {
+        try {
+          final response = await http
+              .post(Uri.parse(urlStr), headers: headers, body: body)
+              .timeout(const Duration(seconds: 10));
+
+          Map<String, dynamic>? data;
+          if (response.bodyBytes.isNotEmpty) {
+            final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+            if (decoded is Map<String, dynamic>) {
+              data = decoded;
+            }
+          }
+
+          if (response.statusCode >= 200 &&
+              response.statusCode < 300 &&
+              data?['success'] == true) {
+            return (
+              success: true,
+              message:
+                  data?['message']?.toString() ??
+                  'Kode OTP reset kata sandi telah dikirim ke email Anda.',
+            );
+          }
+
+          if (data != null &&
+              response.statusCode >= 400 &&
+              response.statusCode < 500) {
+            final msg =
+                data['message']?.toString() ??
+                'Email tidak terdaftar atau gagal mengirim OTP.';
+            _generalError = msg;
+            return (success: false, message: msg);
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('[NutriMeal Auth] sendForgotPasswordOtp err on $urlStr: $e');
+          }
+        }
+      }
+
+      const fallbackMsg =
+          'Tidak dapat terhubung ke server untuk mengirim kode OTP reset kata sandi.';
+      _generalError = fallbackMsg;
+      return (success: false, message: fallbackMsg);
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<({bool success, String message, String? resetToken})>
+  verifyForgotPasswordOtp({required String email, required String otp}) async {
+    final trimmedEmail = email.trim();
+    final trimmedOtp = otp.trim();
+    if (trimmedEmail.isEmpty || trimmedOtp.length < 4) {
+      return (
+        success: false,
+        message: 'Masukkan email dan 4 digit kode OTP dengan lengkap.',
+        resetToken: null,
+      );
+    }
+
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    final body = jsonEncode({'email': trimmedEmail, 'otp': trimmedOtp});
+
+    for (final urlStr in ApiConfig.candidateForgotPasswordVerifyOtpUrls) {
+      try {
+        final response = await http
+            .post(Uri.parse(urlStr), headers: headers, body: body)
+            .timeout(const Duration(seconds: 10));
+
+        Map<String, dynamic>? data;
+        if (response.bodyBytes.isNotEmpty) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic>) {
+            data = decoded;
+          }
+        }
+
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            data?['success'] == true) {
+          final d = data?['data'];
+          final token =
+              data?['reset_token']?.toString() ??
+              (d is Map ? d['reset_token']?.toString() : null);
+          return (
+            success: true,
+            message: data?['message']?.toString() ?? 'Kode OTP valid!',
+            resetToken: token,
+          );
+        }
+
+        if (data != null &&
+            response.statusCode >= 400 &&
+            response.statusCode < 500) {
+          return (
+            success: false,
+            message:
+                data['message']?.toString() ??
+                'Kode OTP salah atau sudah kedaluwarsa.',
+            resetToken: null,
+          );
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[NutriMeal Auth] verifyForgotPasswordOtp err on $urlStr: $e');
+        }
+      }
+    }
+
+    return (
+      success: false,
+      message: 'Tidak dapat terhubung ke server untuk memverifikasi kode OTP.',
+      resetToken: null,
+    );
+  }
+
+  Future<({bool success, String message})> resetPasswordWithOtp({
+    required String email,
+    required String otp,
+    required String newPassword,
+    String? resetToken,
+  }) async {
+    final trimmedEmail = email.trim();
+    final trimmedOtp = otp.trim();
+    if (trimmedEmail.isEmpty || newPassword.length < 8) {
+      return (
+        success: false,
+        message: 'Kata sandi baru minimal harus 8 karakter.',
+      );
+    }
+
+    _isLoading = true;
+    _generalError = null;
+    notifyListeners();
+
+    try {
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+      final payload = <String, dynamic>{
+        'email': trimmedEmail,
+        'otp': trimmedOtp,
+        'new_password': newPassword,
+        if (resetToken != null && resetToken.trim().isNotEmpty)
+          'reset_token': resetToken.trim(),
+      };
+      final body = jsonEncode(payload);
+
+      for (final urlStr in ApiConfig.candidateResetPasswordUrls) {
+        try {
+          final response = await http
+              .post(Uri.parse(urlStr), headers: headers, body: body)
+              .timeout(const Duration(seconds: 10));
+
+          Map<String, dynamic>? data;
+          if (response.bodyBytes.isNotEmpty) {
+            final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+            if (decoded is Map<String, dynamic>) {
+              data = decoded;
+            }
+          }
+
+          if (response.statusCode >= 200 &&
+              response.statusCode < 300 &&
+              data?['success'] == true) {
+            return (
+              success: true,
+              message:
+                  data?['message']?.toString() ??
+                  'Kata sandi berhasil diperbarui! Silakan login kembali.',
+            );
+          }
+
+          if (data != null &&
+              response.statusCode >= 400 &&
+              response.statusCode < 500) {
+            return (
+              success: false,
+              message:
+                  data['message']?.toString() ??
+                  'Gagal mereset kata sandi. Kode OTP mungkin sudah kedaluwarsa.',
+            );
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('[NutriMeal Auth] resetPasswordWithOtp err on $urlStr: $e');
+          }
+        }
+      }
+
+      return (
+        success: false,
+        message: 'Tidak dapat terhubung ke server untuk mereset kata sandi.',
+      );
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<Map<String, dynamic>> changeCustomerPassword({

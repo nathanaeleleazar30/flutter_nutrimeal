@@ -55,20 +55,20 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
     const AdminChatMessage(
       isUser: false,
       text:
-          'Halo! 👋 Selamat datang di layanan Customer Care NutriMeal. Ada kendala jadwal pengiriman katering, perubahan alamat, atau konsultasi menu yang bisa kami bantu hari ini?',
+          'Halo! Selamat datang di layanan Customer Care NutriMeal. Ada kendala jadwal pengiriman katering, perubahan alamat, atau konsultasi menu yang bisa kami bantu hari ini?',
       time: '08:00',
       chips: [
-        '📍 Ubah Alamat Pengiriman',
-        '⚡ Ganti Jadwal Makan Siang',
-        '📋 Konsultasi Alergi Menu',
+        'Ubah Alamat Pengiriman',
+        'Ganti Jadwal Makan Siang',
+        'Konsultasi Alergi Menu',
       ],
     ),
   ];
 
   final List<String> _quickBottomSuggestions = [
-    '🛵 Cek posisi kurir hari ini',
-    '⏸ Pause langganan weekend',
-    '📄 Minta invoice langganan',
+    'Cek posisi kurir hari ini',
+    'Pause langganan weekend',
+    'Minta invoice langganan',
   ];
 
   @override
@@ -134,9 +134,9 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
             List<String>? chips;
             if (!isUser && i == 0) {
               chips = const [
-                '📍 Ubah Alamat Pengiriman',
-                '⚡ Ganti Jadwal Makan Siang',
-                '📋 Konsultasi Alergi Menu',
+                'Ubah Alamat Pengiriman',
+                'Ganti Jadwal Makan Siang',
+                'Konsultasi Alergi Menu',
               ];
             }
 
@@ -995,7 +995,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
           Row(
             children: [
               const Icon(
-                Icons.bolt_rounded,
+                Icons.quickreply_outlined,
                 size: 14,
                 color: AppColors.primaryGreen,
               ),

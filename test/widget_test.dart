@@ -309,7 +309,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Keranjang Saya'), findsOneWidget);
-    expect(find.text('Lanjut ke Pembayaran'), findsOneWidget);
+    expect(find.text('Est. Pajak (PB1)'), findsNothing);
+    expect(find.text('Promo'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            (w.data == 'Lanjut ke Pembayaran' ||
+                w.data == 'Checkout Sedang Tutup'),
+      ),
+      findsOneWidget,
+    );
 
     // Verify Empty Cart state
     menuController.clearCart();

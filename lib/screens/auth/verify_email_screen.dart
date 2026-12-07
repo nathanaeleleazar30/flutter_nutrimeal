@@ -6,15 +6,18 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/widgets/center_feedback_toast.dart';
 import '../../widgets/custom_button.dart';
+import 'reset_password_screen.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
   final bool isAccountVerification;
+  final bool isForgotPassword;
 
   const VerifyEmailScreen({
     super.key,
     this.email = 'aurelrelianrachmad@student.ub.ac.id',
     this.isAccountVerification = false,
+    this.isForgotPassword = false,
   });
 
   @override
@@ -71,27 +74,43 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       return;
     }
 
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-
+    // Mode Lupa Password / Reset Kata Sandi: verifikasi OTP asli ke backend
+    final auth = context.read<AuthController>();
+    final result = await auth.verifyForgotPasswordOtp(
+      email: widget.email,
+      otp: otp,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+    });
+    if (result.success) {
       CenterFeedbackToast.showSuccess(
         context,
-        message: 'Verifikasi Berhasil! Silakan buat password baru.',
+        message: 'OTP terverifikasi! Silakan buat kata sandi baru.',
       );
-
-      Navigator.popUntil(context, (route) => route.isFirst);
-    });
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ResetPasswordScreen(
+            email: widget.email,
+            otp: otp,
+            resetToken: result.resetToken,
+          ),
+        ),
+      );
+    } else {
+      CenterFeedbackToast.showError(context, message: result.message);
+    }
   }
 
   Future<void> _handleResendOtp() async {
     if (_isResending) return;
     setState(() => _isResending = true);
-    final result = await context.read<AuthController>().sendEmailVerification(
-      email: widget.email,
-    );
+    final auth = context.read<AuthController>();
+    final result = widget.isAccountVerification
+        ? await auth.sendEmailVerification(email: widget.email)
+        : await auth.sendForgotPasswordOtp(email: widget.email);
     if (!mounted) return;
     setState(() => _isResending = false);
     if (result.success) {

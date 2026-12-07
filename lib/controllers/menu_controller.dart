@@ -24,6 +24,13 @@ class NutritionInfo {
     required this.carbs,
   });
 
+  Map<String, dynamic> toJson() => {
+    'calories': calories,
+    'protein': protein,
+    'fat': fat,
+    'carbs': carbs,
+  };
+
   factory NutritionInfo.fromJson(Map<String, dynamic> json, int calories) {
     return NutritionInfo(
       calories: calories,
@@ -143,6 +150,7 @@ class MenuItem {
   final String schedule;
   final String deliveryTime;
   final int? discountPercent;
+  final int orderCount;
   final NutritionInfo nutrition;
   final MealAvailability? availability;
 
@@ -158,6 +166,7 @@ class MenuItem {
     required this.schedule,
     required this.deliveryTime,
     this.discountPercent,
+    this.orderCount = 0,
     required this.nutrition,
     this.availability,
   });
@@ -167,7 +176,7 @@ class MenuItem {
   String get nextAvailableDisplay =>
       availability?.formattedNextAvailableText ?? 'Belum dijadwalkan';
 
-  MenuItem copyWith({MealAvailability? availability}) {
+  MenuItem copyWith({MealAvailability? availability, int? orderCount}) {
     return MenuItem(
       id: id,
       name: name,
@@ -180,9 +189,42 @@ class MenuItem {
       schedule: schedule,
       deliveryTime: deliveryTime,
       discountPercent: discountPercent,
+      orderCount: orderCount ?? this.orderCount,
       nutrition: nutrition,
       availability: availability ?? this.availability,
     );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'category': category,
+    'calories': calories,
+    'price': price,
+    'image_url': imageUrl,
+    'description': description,
+    'tags': tags,
+    'schedule': schedule,
+    'delivery_time': deliveryTime,
+    'discount_percent': discountPercent,
+    'order_count': orderCount,
+    'protein': nutrition.protein,
+    'fat': nutrition.fat,
+    'carbs': nutrition.carbs,
+    if (availability != null) 'availability': availability!.toJson(),
+  };
+
+  static String normalizeDeliveryTime(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '12:00 - 13:00 WIB';
+    final lower = trimmed.toLowerCase();
+    if (lower.contains('11:30') || lower.contains('11.30')) {
+      return '12:00 - 13:00 WIB';
+    }
+    if (lower.contains('19:30') || lower.contains('19.30')) {
+      return '18:00 - 19:00 WIB';
+    }
+    return trimmed;
   }
 
   factory MenuItem.fromJson(Map<String, dynamic> json, {String? baseUrl}) {
@@ -211,6 +253,14 @@ class MenuItem {
     final prc = int.tryParse(json['price']?.toString() ?? '0') ?? 0;
     final rawDiscount = json['discount_percent'] ?? json['discountPercent'];
     final disc = int.tryParse(rawDiscount?.toString() ?? '0') ?? 0;
+    final rawOrderCount =
+        json['order_count'] ??
+        json['orders_count'] ??
+        json['total_orders'] ??
+        json['sold_count'] ??
+        json['popularity'] ??
+        0;
+    final parsedOrderCount = int.tryParse(rawOrderCount.toString()) ?? 0;
 
     final rawAvail = json['availability'];
     final MealAvailability? parsedAvailability = rawAvail is Map
@@ -226,16 +276,16 @@ class MenuItem {
       calories: cal,
       price: prc,
       discountPercent: disc > 0 ? disc : null,
+      orderCount: parsedOrderCount,
       imageUrl: resolvedImg,
       description:
           json['description']?.toString() ??
           'Menu lezat bergizi seimbang dari NutriMeal.',
       tags: parsedTags,
       schedule: json['schedule']?.toString() ?? 'Setiap Hari',
-      deliveryTime:
-          json['delivery_time']?.toString() ??
-          json['deliveryTime']?.toString() ??
-          '11:30 - 13:00 WIB',
+      deliveryTime: normalizeDeliveryTime(
+        json['delivery_time']?.toString() ?? json['deliveryTime']?.toString(),
+      ),
       nutrition: NutritionInfo(
         calories: cal,
         protein: json['protein']?.toString() ?? '30g',
@@ -314,12 +364,12 @@ class MenuItem {
 
   String get deliverySessionDetail {
     if (isBothSessionsDelivery) {
-      return 'Makan Siang (00:00–12:00 WIB) & Makan Malam (13:00–18:30 WIB)';
+      return 'Makan Siang (00:00–11:00 WIB) & Makan Malam (13:00–17:00 WIB)';
     }
     if (isDinnerDelivery) {
-      return 'Makan Malam • Checkout 13:00–18:30 WIB ($deliveryTime)';
+      return 'Makan Malam • Checkout 13:00–17:00 WIB ($deliveryTime)';
     }
-    return 'Makan Siang • Checkout 00:00–12:00 WIB ($deliveryTime)';
+    return 'Makan Siang • Checkout 00:00–11:00 WIB ($deliveryTime)';
   }
 
   static bool matchesScheduleForDay(String schedule, String targetDay) {
@@ -956,7 +1006,7 @@ class NutriMealMenuController extends ChangeNotifier {
           'Ayam panggang dengan bumbu khas Bali autentik, harum rempah, dan sambal matah segar.',
       tags: ['Ayam Bakar', 'Bumbu Bali', 'Mentimun', 'Kemangi'],
       schedule: 'Setiap Hari',
-      deliveryTime: '18:00 - 19:30 WIB',
+      deliveryTime: '18:00 - 19:00 WIB',
       nutrition: NutritionInfo(
         calories: 450,
         protein: '36gram',
@@ -972,12 +1022,18 @@ class NutriMealMenuController extends ChangeNotifier {
   List<MenuItem> get popularMenuItems {
     if (_menuItems.isEmpty) return [];
     final available = _menuItems.where((i) => i.canOrderNow).toList();
-    if (_menuLoadedFromApi) {
-      // Hanya tampilkan menu yang dapat dipesan hari ini (canOrderNow == true)
-      return available.take(4).toList();
-    }
     if (available.isEmpty) return [];
-    // Fallback ke item hard-coded
+    final hasOrderCounts = available.any((i) => i.orderCount > 0);
+    if (_menuLoadedFromApi || hasOrderCounts) {
+      // Urutkan berdasarkan jumlah pesanan terbanyak (orderCount terbesar)
+      final indexed = available.asMap().entries.toList()
+        ..sort((a, b) {
+          final cmp = b.value.orderCount.compareTo(a.value.orderCount);
+          return cmp != 0 ? cmp : a.key.compareTo(b.key);
+        });
+      return indexed.map((e) => e.value).take(4).toList();
+    }
+    // Fallback ke item hard-coded saat offline & belum ada orderCount
     MenuItem safeAt(int idx) => available[idx.clamp(0, available.length - 1)];
     return [
       available.firstWhere((i) => i.id == 'item-3', orElse: () => safeAt(0)),
@@ -1041,6 +1097,7 @@ class NutriMealMenuController extends ChangeNotifier {
   void _syncCartItemsAvailability() {
     if (_cartItems.isEmpty || _menuItems.isEmpty) return;
     final byId = {for (final m in _menuItems) m.id: m};
+    bool changed = false;
     for (int i = 0; i < _cartItems.length; i++) {
       final current = _cartItems[i];
       final refreshed = byId[current.item.id];
@@ -1050,8 +1107,10 @@ class NutriMealMenuController extends ChangeNotifier {
           quantity: current.quantity,
           note: current.note,
         );
+        changed = true;
       }
     }
+    if (changed) _persistCart();
   }
 
   int get cartItemCount => _cartItems.fold(0, (sum, i) => sum + i.quantity);
@@ -1064,6 +1123,7 @@ class NutriMealMenuController extends ChangeNotifier {
     } else {
       _cartItems.add(CartItem(item: item, quantity: quantity));
     }
+    _persistCart();
     notifyListeners();
   }
 
@@ -1075,10 +1135,16 @@ class NutriMealMenuController extends ChangeNotifier {
             _menuItems.where((m) => m.id == item.meal.id).firstOrNull ??
             item.meal;
         if (existing.canOrderNow) {
-          addToCart(existing, quantity: item.quantity);
+          final index = _cartItems.indexWhere((c) => c.item.id == existing.id);
+          if (index >= 0) {
+            _cartItems[index].quantity += item.quantity;
+          } else {
+            _cartItems.add(CartItem(item: existing, quantity: item.quantity));
+          }
         }
       }
     }
+    _persistCart();
     notifyListeners();
   }
 
@@ -1086,6 +1152,7 @@ class NutriMealMenuController extends ChangeNotifier {
     final index = _cartItems.indexWhere((c) => c.item.id == itemId);
     if (index >= 0) {
       _cartItems[index].quantity++;
+      _persistCart();
       notifyListeners();
     }
   }
@@ -1098,12 +1165,14 @@ class NutriMealMenuController extends ChangeNotifier {
       } else {
         _cartItems.removeAt(index);
       }
+      _persistCart();
       notifyListeners();
     }
   }
 
   void removeCartItem(String itemId) {
     _cartItems.removeWhere((c) => c.item.id == itemId);
+    _persistCart();
     notifyListeners();
   }
 
@@ -1113,6 +1182,7 @@ class NutriMealMenuController extends ChangeNotifier {
     _shippingVoucherDiscount = 0;
     _menuVoucherCode = null;
     _menuVoucherDiscount = 0;
+    _persistCart();
     notifyListeners();
   }
 
@@ -1123,6 +1193,7 @@ class NutriMealMenuController extends ChangeNotifier {
     _shippingVoucherDiscount = 0;
     _menuVoucherCode = null;
     _menuVoucherDiscount = 0;
+    _persistCart();
     notifyListeners();
   }
 
@@ -1133,13 +1204,29 @@ class NutriMealMenuController extends ChangeNotifier {
     } else if (_menuItems.isNotEmpty) {
       _cartItems.add(CartItem(item: _menuItems[0], quantity: count));
     }
+    _persistCart();
     notifyListeners();
+  }
+
+  void _persistCart() {
+    final key = _activeAccountKey;
+    if (key == null || key.isEmpty) return;
+    final serialized = _cartItems
+        .map(
+          (c) => <String, dynamic>{
+            'item': c.item.toJson(),
+            'quantity': c.quantity,
+            if (c.note != null) 'note': c.note,
+          },
+        )
+        .toList();
+    _prefsService.saveCartForAccount(key, serialized).catchError((_) {});
   }
 
   // Price Calculations
   int get subtotal => _cartItems.fold(0, (sum, i) => sum + i.totalPrice);
 
-  int get tax => _cartItems.isEmpty ? 0 : (subtotal * 0.05).round();
+  int get tax => 0;
 
   int get shippingFee => _cartItems.isEmpty ? 0 : 10000;
 
@@ -1278,7 +1365,7 @@ class NutriMealMenuController extends ChangeNotifier {
   String _selectedDeliveryBatch = 'Pagi/Siang';
   String get selectedDeliveryBatch => _selectedDeliveryBatch;
 
-  String _selectedDeliverySchedule = '11:30 - 13:00 WIB';
+  String _selectedDeliverySchedule = '12:00 - 13:00 WIB';
   String get selectedDeliverySchedule => _selectedDeliverySchedule;
 
   void selectDeliverySlot({required String batch, String? schedule}) {
@@ -1286,8 +1373,8 @@ class NutriMealMenuController extends ChangeNotifier {
     final resolvedSchedule = (schedule != null && schedule.trim().isNotEmpty)
         ? schedule.trim()
         : (normalized == 'Sore/Malam'
-              ? '18:00 - 19:30 WIB'
-              : '11:30 - 13:00 WIB');
+              ? '18:00 - 19:00 WIB'
+              : '12:00 - 13:00 WIB');
     if (_selectedDeliveryBatch == normalized &&
         _selectedDeliverySchedule == resolvedSchedule) {
       return;
@@ -1317,7 +1404,7 @@ class NutriMealMenuController extends ChangeNotifier {
 
   int get grandTotal {
     if (_cartItems.isEmpty) return 0;
-    final total = subtotal + tax + shippingFee - voucherDiscount;
+    final total = subtotal + shippingFee - voucherDiscount;
     return total > 0 ? total : 0;
   }
 
@@ -1325,6 +1412,7 @@ class NutriMealMenuController extends ChangeNotifier {
   final List<DeliveryAddress> _savedAddresses = [];
   DeliveryAddress? _customDeliveryAddress;
   String? _activeAccountKey;
+  bool _hasSyncedAccountData = false;
 
   List<DeliveryAddress> get savedAddresses =>
       List.unmodifiable(_savedAddresses);
@@ -1370,6 +1458,7 @@ class NutriMealMenuController extends ChangeNotifier {
     _savedAddresses.clear();
     _customDeliveryAddress = null;
     _activeAccountKey = null;
+    _hasSyncedAccountData = false;
     _selectedSubscriptionPackage = null;
     _activePendingPayment = null;
     _cachedIdempotencyKey = null;
@@ -1393,8 +1482,47 @@ class NutriMealMenuController extends ChangeNotifier {
   }) async {
     final normalized = (accountKey ?? '').trim();
     if (normalized.isEmpty) return;
-    if (_activeAccountKey == normalized && _savedAddresses.isNotEmpty) return;
+    if (_activeAccountKey == normalized && _hasSyncedAccountData) return;
     _activeAccountKey = normalized;
+    _hasSyncedAccountData = true;
+
+    // Pulihkan keranjang tersimpan milik akun (tidak hilang saat logout/login ulang)
+    final savedCartRaw = await _prefsService.getCartForAccount(normalized);
+    if (savedCartRaw.isNotEmpty) {
+      final byId = {for (final m in _menuItems) m.id: m};
+      final restored = <CartItem>[];
+      for (final entry in savedCartRaw) {
+        final rawItem = entry['item'];
+        if (rawItem is! Map) continue;
+        final parsedItem = MenuItem.fromJson(Map<String, dynamic>.from(rawItem));
+        final qty = int.tryParse('${entry['quantity']}') ?? 1;
+        if (qty <= 0) continue;
+        final liveItem = byId[parsedItem.id] ?? parsedItem;
+        restored.add(
+          CartItem(
+            item: liveItem,
+            quantity: qty,
+            note: entry['note']?.toString(),
+          ),
+        );
+      }
+      if (restored.isNotEmpty) {
+        if (_cartItems.isEmpty) {
+          _cartItems.addAll(restored);
+        } else {
+          // Gabungkan item in-memory (mis. baru ditambahkan sebelum sync selesai) tanpa duplikasi
+          for (final r in restored) {
+            final idx = _cartItems.indexWhere((c) => c.item.id == r.item.id);
+            if (idx < 0) {
+              _cartItems.add(r);
+            }
+          }
+          _persistCart();
+        }
+      }
+    } else if (_cartItems.isNotEmpty) {
+      _persistCart();
+    }
 
     final rawList = await _prefsService.getAddressesForAccount(normalized);
     _savedAddresses.clear();

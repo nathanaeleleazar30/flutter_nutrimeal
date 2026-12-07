@@ -16,7 +16,7 @@ class LanggananKatalogScreen extends StatefulWidget {
 }
 
 class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
-  int _selectedTierIndex = 1; // Default to popular tier (Paket Bulanan Lengkap)
+  int _selectedTierIndex = 0;
   bool _isLoading = true;
   List<Map<String, dynamic>> _packages = [];
 
@@ -43,7 +43,7 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
       'discount_percent': '25%',
       'portions': '60 Box Porsi Penuh',
       'badge': 'Hemat 25%',
-      'is_popular': true,
+      'is_popular': false,
     },
     {
       'id': 'pkg-2',
@@ -86,6 +86,10 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
           } else {
             _packages = _defaultPackages;
           }
+          final popIdx = _findPopularPackageIndex(_currentPackages);
+          if (popIdx >= 0) {
+            _selectedTierIndex = popIdx;
+          }
           _isLoading = false;
         });
       }
@@ -113,6 +117,53 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
 
   List<Map<String, dynamic>> get _currentPackages =>
       _packages.isNotEmpty ? _packages : _defaultPackages;
+
+  int _extractSubscriberCount(Map<String, dynamic> pkg) {
+    final raw =
+        pkg['subscriber_count'] ??
+        pkg['subscribers_count'] ??
+        pkg['total_subscribers'] ??
+        pkg['active_subscribers'] ??
+        pkg['order_count'] ??
+        pkg['orders_count'] ??
+        0;
+    return _parseNumber(raw).round();
+  }
+
+  int _findPopularPackageIndex(List<Map<String, dynamic>> packages) {
+    int maxSubscribers = 0;
+    int topIdx = -1;
+    for (int i = 0; i < packages.length; i++) {
+      final count = _extractSubscriberCount(packages[i]);
+      if (count > maxSubscribers) {
+        maxSubscribers = count;
+        topIdx = i;
+      }
+    }
+    if (maxSubscribers > 0) return topIdx;
+    for (int i = 0; i < packages.length; i++) {
+      final rawPop = packages[i]['is_popular'];
+      if (rawPop == true || rawPop == 1 || rawPop?.toString() == 'true') {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  bool _isPackagePopular(
+    List<Map<String, dynamic>> packages,
+    Map<String, dynamic> pkg,
+  ) {
+    final popIdx = _findPopularPackageIndex(packages);
+    if (popIdx < 0) return false;
+    final popPkg = packages[popIdx];
+    final popId = popPkg['id']?.toString();
+    final pkgId = pkg['id']?.toString();
+    if (popId != null && pkgId != null) {
+      return popId == pkgId;
+    }
+    return identical(popPkg, pkg);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -190,11 +241,10 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
                         final typeStr = pkg['type']?.toString() ?? 'Mingguan';
                         final portions = pkg['portions']?.toString() ?? '';
                         final desc = pkg['description']?.toString() ?? '';
-                        final isPopular =
-                            pkg['is_popular'] == true ||
-                            pkg['id'] == 'pkg-popular' ||
-                            (pkg['percentage'] != null &&
-                                _parseNumber(pkg['percentage']) >= 25);
+                        final isPopular = _isPackagePopular(
+                          packagesList,
+                          pkg,
+                        );
 
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 14),

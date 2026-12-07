@@ -258,10 +258,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      // Flash / Discount Pill Tag
+                                      // Discount Pill Tag
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
+                                          horizontal: 9,
                                           vertical: 3.5,
                                         ),
                                         decoration: BoxDecoration(
@@ -272,28 +272,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                             20,
                                           ),
                                         ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                              Icons.bolt_rounded,
-                                              size: 13,
-                                              color: Color(0xFFFDE047),
-                                            ),
-                                            const SizedBox(width: 3),
-                                            Text(
-                                              'HEMAT S.D 25%',
-                                              style:
-                                                  GoogleFonts.plusJakartaSans(
-                                                    fontSize: 9.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: const Color(
-                                                      0xFFFEF08A,
-                                                    ),
-                                                    letterSpacing: 0.3,
-                                                  ),
-                                            ),
-                                          ],
+                                        child: Text(
+                                          'HEMAT S.D 25%',
+                                          style:
+                                              GoogleFonts.plusJakartaSans(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: const Color(
+                                                  0xFFFEF08A,
+                                                ),
+                                                letterSpacing: 0.3,
+                                              ),
                                         ),
                                       ),
                                       const SizedBox(height: 8),

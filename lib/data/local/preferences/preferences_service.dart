@@ -22,6 +22,7 @@ class PreferencesService {
   static const String _keyQrisIdempotencyCustomerId =
       'qris_checkout_idempotency_customer_id';
   static const String _keyMealAvailabilityMap = 'app_meal_availability_map';
+  static const String _keyMealOrderCountMap = 'app_meal_order_count_map';
 
   SharedPreferences? _prefs;
 
@@ -207,6 +208,60 @@ class PreferencesService {
             result[entry.key.toString()] = Map<String, dynamic>.from(
               entry.value as Map,
             );
+          }
+        }
+        return result;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  Future<void> saveCartForAccount(
+    String accountKey,
+    List<Map<String, dynamic>> cartItems,
+  ) async {
+    final prefs = await _safePrefs;
+    await prefs.setString(
+      'saved_cart_${_accountSuffix(accountKey)}',
+      jsonEncode(cartItems),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getCartForAccount(
+    String accountKey,
+  ) async {
+    final prefs = await _safePrefs;
+    final raw = prefs.getString('saved_cart_${_accountSuffix(accountKey)}');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<void> saveMealOrderCountMap(Map<String, int> orderCountById) async {
+    final prefs = await _safePrefs;
+    await prefs.setString(_keyMealOrderCountMap, jsonEncode(orderCountById));
+  }
+
+  Future<Map<String, int>> getMealOrderCountMap() async {
+    final prefs = await _safePrefs;
+    final raw = prefs.getString(_keyMealOrderCountMap);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        final result = <String, int>{};
+        for (final entry in decoded.entries) {
+          final parsed = int.tryParse('${entry.value}');
+          if (parsed != null) {
+            result[entry.key.toString()] = parsed;
           }
         }
         return result;

@@ -181,16 +181,14 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(5),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF2563EB), Color(0xFF3B82F6)],
-                ),
-                borderRadius: BorderRadius.circular(8),
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(
-                Icons.auto_awesome,
-                color: Colors.white,
+                Icons.restaurant_menu_rounded,
+                color: Color(0xFF15803D),
                 size: 16,
               ),
             ),
@@ -254,14 +252,14 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+          colors: [Color(0xFF0F5132), Color(0xFF15803D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1D4ED8).withValues(alpha: 0.25),
+            color: const Color(0xFF15803D).withValues(alpha: 0.22),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -273,24 +271,24 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.psychology_rounded,
+                  Icons.tune_rounded,
                   size: 14,
-                  color: Color(0xFFFDE047),
+                  color: Color(0xFFDCFCE7),
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  'OR-Tools Optimization Engine',
+                  'Perencana Paket Katering Cerdas',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFFFEF08A),
+                    color: const Color(0xFFDCFCE7),
                   ),
                 ),
               ],
@@ -298,7 +296,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Rencanakan Katering Acara Secara Cerdas',
+            'Rencanakan Katering Acara Lebih Teratur',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 16.5,
               fontWeight: FontWeight.w800,
@@ -308,10 +306,10 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Masukkan jumlah peserta & budget Anda. AI kami akan mengoptimalkan pilihan menu terbaik, gizi seimbang, dan stok yang siap kirim.',
+            'Masukkan jumlah peserta dan anggaran Anda. Sistem kami menyusun pilihan paket menu bergizi seimbang sesuai ketersediaan dapur.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11.5,
-              color: const Color(0xFFDBEAFE),
+              color: const Color(0xFFD1FAE5),
               height: 1.4,
             ),
           ),
@@ -375,7 +373,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                     onSelected: (val) {
                       if (val) setState(() => _selectedEventType = type);
                     },
-                    selectedColor: const Color(0xFFDBEAFE),
+                    selectedColor: const Color(0xFFDCFCE7),
                     backgroundColor: const Color(0xFFF1F5F9),
                     labelStyle: GoogleFonts.plusJakartaSans(
                       fontSize: 11.5,
@@ -383,14 +381,14 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isSelected
-                          ? const Color(0xFF1D4ED8)
+                          ? const Color(0xFF15803D)
                           : const Color(0xFF475569),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                       side: BorderSide(
                         color: isSelected
-                            ? const Color(0xFF3B82F6)
+                            ? const Color(0xFF16A34A)
                             : Colors.transparent,
                       ),
                     ),
@@ -507,7 +505,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(
-                  color: Color(0xFF2563EB),
+                  color: Color(0xFF16A34A),
                   width: 1.5,
                 ),
               ),
@@ -550,16 +548,16 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: const Color(0xFFF0FDF4),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(color: const Color(0xFFBBF7D0)),
                       ),
                       child: Text(
                         _formatRupiah(amt),
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF1D4ED8),
+                          color: const Color(0xFF15803D),
                         ),
                       ),
                     ),
@@ -623,9 +621,9 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
             child: ElevatedButton.icon(
               onPressed: _isLoading ? null : _handleGenerate,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1D4ED8),
+                backgroundColor: const Color(0xFF15803D),
                 foregroundColor: Colors.white,
-                elevation: 2,
+                elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -639,11 +637,11 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.auto_awesome, size: 18),
+                  : const Icon(Icons.restaurant_menu_rounded, size: 18),
               label: Text(
                 _isLoading
-                    ? 'AI Sedang Mengoptimasi...'
-                    : 'Generate 3 Pilihan Paket AI ✨',
+                    ? 'Sedang Menyusun Rekomendasi...'
+                    : 'Buat 3 Pilihan Paket',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
@@ -663,7 +661,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFDBEAFE)),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
       ),
       child: Column(
         children: [
@@ -672,7 +670,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
             height: 44,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: Color(0xFF2563EB),
+              color: Color(0xFF16A34A),
             ),
           ),
           const SizedBox(height: 18),
@@ -741,7 +739,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '💡 Coba tingkatkan total anggaran atau kurangi preferensi batasan rasa.',
+                  'Coba tingkatkan total anggaran atau kurangi preferensi batasan rasa.',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -967,7 +965,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                   label: 'Sisa Budget',
                   value: _formatRupiah(package.budgetRemaining),
                   color: package.budgetRemaining >= 0
-                      ? const Color(0xFF2563EB)
+                      ? const Color(0xFF16A34A)
                       : const Color(0xFFDC2626),
                 ),
               ),
@@ -1131,7 +1129,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          '🌱 Veg',
+                          'Vegetarian',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,

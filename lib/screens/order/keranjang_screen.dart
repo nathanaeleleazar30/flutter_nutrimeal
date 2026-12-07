@@ -513,6 +513,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                           _buildAddressCard(menuController.deliveryAddress),
                           const SizedBox(height: 14),
 
+                          if (menuController.hasUnavailableCartItems) ...[
+                            _buildUnavailableItemsBanner(menuController),
+                            const SizedBox(height: 14),
+                          ],
+
                           // 2. Items List (Cheesy Chicken & Chicken Kare)
                           ...cartItems.map(
                             (cartItem) => _buildCartItemCard(cartItem),
@@ -934,7 +939,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         const SizedBox(height: 10),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: const Color(0xFFFEF2F2),
             borderRadius: BorderRadius.circular(10),
@@ -943,18 +948,41 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           child: Row(
             children: [
               const Icon(
-                Icons.schedule_rounded,
-                size: 14,
+                Icons.block_rounded,
+                size: 15,
                 color: Color(0xFFDC2626),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Belum dapat dipesan • Tersedia: ${cartItem.item.nextAvailableDisplay}',
+                  'Tidak dapat di-checkout saat ini • Tersedia: ${cartItem.item.nextAvailableDisplay}',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF991B1B),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => controller.removeCartItem(cartItem.item.id),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                  ),
+                  child: Text(
+                    'Hapus',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFDC2626),
+                    ),
                   ),
                 ),
               ),
@@ -1095,7 +1123,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Selected Payment Detail Box (QRIS with logo & green checkmark matching Screenshot 1)
+          // Selected Payment Detail Box (QRIS terpilih)
           GestureDetector(
             onTap: () {
               Navigator.push(
@@ -1106,9 +1134,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFFF0FDF4),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: const Color(0xFF16A34A), width: 1.5),
               ),
               child: Row(
                 children: [
@@ -1123,7 +1151,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      border: Border.all(color: const Color(0xFF86EFAC)),
                     ),
                     alignment: Alignment.center,
                     child: FittedBox(
@@ -1159,19 +1187,33 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      controller.selectedPaymentOption.name,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF94A3B8),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          controller.selectedPaymentOption.name,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'Dipilih • Pembayaran instan otomatis',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF15803D),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const Icon(
-                    Icons.check_circle_outline_rounded,
+                    Icons.check_circle_rounded,
                     color: Color(0xFF16A34A),
-                    size: 20,
+                    size: 22,
                   ),
                 ],
               ),
@@ -1282,8 +1324,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   Widget _buildPriceSummary(NutriMealMenuController controller) {
     final subtotal = controller.subtotal;
-    final tax = controller.tax;
     final shipping = controller.shippingFee;
+    final shippingDiscount = controller.shippingVoucherDiscount;
+    final menuDiscount = controller.menuVoucherDiscount;
+    final shippingCode = controller.shippingVoucherCode;
+    final menuCode = controller.menuVoucherCode;
+    final hasShippingPromo = shippingDiscount > 0;
+    final isFreeShipping = hasShippingPromo && shippingDiscount >= shipping;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1302,8 +1349,6 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         children: [
           _buildSummaryRow('Total Menu', _formatRupiah(subtotal)),
           const SizedBox(height: 10),
-          _buildSummaryRow('Est. Pajak (PB1)', _formatRupiah(tax)),
-          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1316,25 +1361,27 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                       color: const Color(0xFF64748B),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Promo',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF166534),
+                  if (hasShippingPromo) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isFreeShipping ? 'Gratis Ongkir' : 'Promo Ongkir',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF166534),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               Text(
@@ -1347,7 +1394,29 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               ),
             ],
           ),
-          if (controller.voucherDiscount > 0) ...[
+          if (shippingDiscount > 0) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              shippingCode != null && shippingCode.isNotEmpty
+                  ? 'Diskon Ongkir ($shippingCode)'
+                  : 'Diskon Ongkir',
+              '- ${_formatRupiah(shippingDiscount)}',
+              valueColor: const Color(0xFF16A34A),
+            ),
+          ],
+          if (menuDiscount > 0) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              menuCode != null && menuCode.isNotEmpty
+                  ? 'Diskon Menu ($menuCode)'
+                  : 'Diskon Menu',
+              '- ${_formatRupiah(menuDiscount)}',
+              valueColor: const Color(0xFF16A34A),
+            ),
+          ],
+          if (controller.voucherDiscount > 0 &&
+              shippingDiscount == 0 &&
+              menuDiscount == 0) ...[
             const SizedBox(height: 10),
             _buildSummaryRow(
               'Diskon Voucher',
@@ -1355,6 +1424,95 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               valueColor: const Color(0xFF16A34A),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnavailableItemsBanner(NutriMealMenuController controller) {
+    final unavailable = controller.unavailableCartItems;
+    if (unavailable.isEmpty) return const SizedBox.shrink();
+    final names = unavailable.map((c) => c.item.name).join(', ');
+    final first = unavailable.first.item;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFCA5A5), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: Color(0xFFDC2626),
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Checkout Belum Dapat Dilanjutkan',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF991B1B),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Menu "$names" sudah melewati jadwal atau sedang tidak tersedia (${first.nextAvailableDisplay}). Hapus menu tersebut untuk melanjutkan checkout.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFFB91C1C),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                for (final item in unavailable) {
+                  controller.removeCartItem(item.item.id);
+                }
+              },
+              icon: const Icon(Icons.delete_outline_rounded, size: 15),
+              label: Text(
+                'Hapus Menu yang Tutup (${unavailable.length})',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFDC2626),
+                side: const BorderSide(color: Color(0xFFFCA5A5)),
+                backgroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1406,12 +1564,12 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     if (hasUnavailableItems) {
       final first = unavailableItems.first.item;
       disabledNotice = unavailableItems.length == 1
-          ? 'Menu "${first.name}" belum dapat dipesan sekarang (${first.nextAvailableDisplay})'
-          : '${unavailableItems.length} menu di keranjang belum dapat dipesan (${first.nextAvailableDisplay})';
+          ? 'Tidak bisa checkout: Menu "${first.name}" tidak tersedia (${first.nextAvailableDisplay}). Hapus menu ini dulu untuk checkout.'
+          : 'Tidak bisa checkout: ${unavailableItems.length} menu di keranjang tidak tersedia (${first.nextAvailableDisplay}). Hapus menu yang tutup untuk checkout.';
     } else if (!canProceed) {
       disabledNotice =
           _checkoutSlots.message ??
-          'Checkout tutup saat ini. Tersedia: Makan Siang 00:00–12:00 WIB & Makan Malam 13:00–18:30 WIB';
+          'Checkout tutup saat ini. Tersedia: Makan Siang 00:00–11:00 WIB & Makan Malam 13:00–17:00 WIB';
     }
 
     return Container(
@@ -1452,13 +1610,22 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           ),
           if (disabledNotice != null) ...[
             const SizedBox(height: 8),
-            Text(
-              disabledNotice,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFFDC2626),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Text(
+                disabledNotice,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFFDC2626),
+                ),
               ),
             ),
           ],
@@ -1536,7 +1703,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'Lanjut ke Pembayaran',
+                    canProceed
+                        ? 'Lanjut ke Pembayaran'
+                        : (hasUnavailableItems
+                              ? 'Checkout Tidak Tersedia'
+                              : 'Checkout Sedang Tutup'),
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,

@@ -62,9 +62,9 @@ class CheckoutSlot {
     final isDinner = batch == 'Sore/Malam';
 
     final defaultTitle = isDinner ? 'Makan Malam' : 'Makan Siang';
-    final defaultCutoff = isDinner ? '13:00–18:30 WIB' : '00:00–12:00 WIB';
+    final defaultCutoff = isDinner ? '13:00–17:00 WIB' : '00:00–11:00 WIB';
     final defaultSchedule =
-        isDinner ? '18:00 - 19:30 WIB' : '11:30 - 13:00 WIB';
+        isDinner ? '18:00 - 19:00 WIB' : '12:00 - 13:00 WIB';
 
     final title = (map['label'] ?? map['title'] ?? map['name'] ?? defaultTitle)
         .toString()
@@ -176,8 +176,8 @@ class CheckoutSlotsResponse {
     );
     final minutes = wib.hour * 60 + wib.minute;
 
-    final lunchOpen = minutes >= 0 && minutes <= 12 * 60;
-    final dinnerOpen = minutes >= 13 * 60 && minutes <= 18 * 60 + 30;
+    final lunchOpen = minutes >= 0 && minutes <= 11 * 60;
+    final dinnerOpen = minutes >= 13 * 60 && minutes <= 17 * 60;
 
     final hh = wib.hour.toString().padLeft(2, '0');
     final mm = wib.minute.toString().padLeft(2, '0');
@@ -189,22 +189,22 @@ class CheckoutSlotsResponse {
         CheckoutSlot(
           batch: 'Pagi/Siang',
           title: 'Makan Siang',
-          cutoffWindow: '00:00–12:00 WIB',
-          deliverySchedule: '11:30 - 13:00 WIB',
+          cutoffWindow: '00:00–11:00 WIB',
+          deliverySchedule: '12:00 - 13:00 WIB',
           isOpen: lunchOpen,
           statusMessage: lunchOpen
-              ? 'Buka sampai 12:00 WIB'
-              : 'Tutup (Buka 00:00–12:00 WIB)',
+              ? 'Buka sampai 11:00 WIB'
+              : 'Tutup (Buka 00:00–11:00 WIB)',
         ),
         CheckoutSlot(
           batch: 'Sore/Malam',
           title: 'Makan Malam',
-          cutoffWindow: '13:00–18:30 WIB',
-          deliverySchedule: '18:00 - 19:30 WIB',
+          cutoffWindow: '13:00–17:00 WIB',
+          deliverySchedule: '18:00 - 19:00 WIB',
           isOpen: dinnerOpen,
           statusMessage: dinnerOpen
-              ? 'Buka sampai 18:30 WIB'
-              : 'Tutup (Buka 13:00–18:30 WIB)',
+              ? 'Buka sampai 17:00 WIB'
+              : 'Tutup (Buka 13:00–17:00 WIB)',
         ),
       ],
     );

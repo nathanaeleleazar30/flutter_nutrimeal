@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
+import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/widgets/center_feedback_toast.dart';
@@ -45,6 +46,19 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     if (success) {
+      final menu = context.read<NutriMealMenuController>();
+      final accountKey = (authController.customerId ?? '').trim().isNotEmpty
+          ? authController.customerId!.trim()
+          : (authController.currentUserEmail ?? '').trim();
+      if (accountKey.isNotEmpty) {
+        await menu.syncAccountData(
+          accountKey,
+          fallbackAddress: authController.customerAddress,
+          fallbackName: authController.currentUserName,
+          fallbackPhone: authController.customerPhone,
+        );
+      }
+      if (!mounted) return;
       CenterFeedbackToast.showSuccess(
         context,
         message: 'Login berhasil! Selamat datang di NutriMeal.',
@@ -67,6 +81,19 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     if (success) {
+      final menu = context.read<NutriMealMenuController>();
+      final accountKey = (authController.customerId ?? '').trim().isNotEmpty
+          ? authController.customerId!.trim()
+          : (authController.currentUserEmail ?? '').trim();
+      if (accountKey.isNotEmpty) {
+        await menu.syncAccountData(
+          accountKey,
+          fallbackAddress: authController.customerAddress,
+          fallbackName: authController.currentUserName,
+          fallbackPhone: authController.customerPhone,
+        );
+      }
+      if (!mounted) return;
       final user = authController.selectedGoogleAccount;
       CenterFeedbackToast.showSuccess(
         context,
