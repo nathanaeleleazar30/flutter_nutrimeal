@@ -97,6 +97,12 @@ class ApiConfig {
   static List<String> get candidateLoginUrls =>
       _buildCandidates('/api/auth/login');
 
+  /// Daftar URL alternatif backend untuk Verifikasi Email (kirim & cek OTP)
+  static List<String> get candidateSendVerificationUrls =>
+      _buildCandidates('/api/auth/send-email-verification');
+  static List<String> get candidateVerifyEmailUrls =>
+      _buildCandidates('/api/auth/verify-email');
+
   /// Daftar URL alternatif backend untuk Meals (Menu Makanan)
   static List<String> get candidateMealsUrls => _buildCandidates('/api/meals');
 
