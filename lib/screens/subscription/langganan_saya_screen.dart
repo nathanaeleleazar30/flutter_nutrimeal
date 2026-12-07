@@ -543,7 +543,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
   Widget _buildTodayScheduleSection() {
     final sub = _subscription!;
     final timeSlot =
-        sub['delivery_time_slot'] ?? '11.30 – 13.00 WIB (Slot Utama)';
+        sub['delivery_time_slot'] ?? '12.00 – 13.00 WIB (Slot Utama)';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

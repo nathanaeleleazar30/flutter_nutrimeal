@@ -96,6 +96,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
+      final menu = context.read<NutriMealMenuController>();
+      final accountKey = (authController.customerId ?? '').trim().isNotEmpty
+          ? authController.customerId!.trim()
+          : (authController.currentUserEmail ?? '').trim();
+      if (accountKey.isNotEmpty) {
+        await menu.syncAccountData(
+          accountKey,
+          fallbackAddress: authController.customerAddress,
+          fallbackName: authController.currentUserName,
+          fallbackPhone: authController.customerPhone,
+        );
+      }
+      if (!mounted) return;
       final user = authController.selectedGoogleAccount;
       CenterFeedbackToast.showSuccess(
         context,

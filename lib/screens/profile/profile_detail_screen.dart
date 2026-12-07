@@ -157,7 +157,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   }
 
   Future<void> _pickAndUploadImage(ImageSource source) async {
-    final auth = context.read<AuthController>();
     try {
       // 1. Minta izin akses kamera jika mengambil foto langsung dari Kamera
       if (source == ImageSource.camera) {
@@ -198,36 +197,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       setState(() {
         _localImageFile = localFile;
         _pendingImageFile = pickedFile;
-        _isSaving = true;
       });
-      _showSuccessToast('Mengunggah foto profil...');
-
-      final uploadedUrl = await auth.uploadProfileImage(pickedFile);
-
-      if (uploadedUrl != null) {
-        if (!mounted) return;
-        setState(() {
-          _avatarUrl = uploadedUrl;
-          _pendingImageFile = null;
-        });
-        final ok = await auth.updateCustomerProfile(avatarUrl: uploadedUrl);
-        if (!mounted) return;
-        if (ok) {
-          _showSuccessToast('Foto profil berhasil diperbarui!');
-        } else {
-          _showErrorToast(
-            'Foto terunggah, tetapi gagal menyimpan perubahan profil.',
-          );
-        }
-      } else {
-        if (!mounted) return;
-        _showErrorToast('Gagal mengunggah foto profil. Periksa koneksi Anda.');
-      }
+      _showSuccessToast(
+        'Foto profil dipilih. Tekan "Simpan Perubahan" untuk menyimpan.',
+      );
     } catch (e) {
       if (!mounted) return;
       _showErrorToast('Gagal memproses foto: $e');
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
     }
   }
 

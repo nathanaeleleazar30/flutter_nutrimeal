@@ -200,7 +200,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
         ? deliveryTime.trim()
         : (argPayment?.deliveryTime ??
               argMap['deliveryTime']?.toString() ??
-              '11:30 - 13:00 WIB');
+              '12:00 - 13:00 WIB');
     final resolvedIsSubscription =
         isSubscription ||
         (argPayment?.isSubscription ?? (argMap['isSubscription'] == true));

@@ -292,7 +292,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           _isCheckoutWindowClosed = true;
           _prepareError =
               slots.message ??
-              'Checkout sedang tutup saat ini. Makan Siang buka 00:00–12:00 WIB & Makan Malam buka 13:00–18:30 WIB.';
+              'Checkout sedang tutup saat ini. Makan Siang buka 00:00–11:00 WIB & Makan Malam buka 13:00–17:00 WIB.';
         });
         return;
       }
@@ -445,7 +445,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
               ? menu.deliveryAddress.deliveryNote.trim()
               : null,
           deliverySchedule: _isSubscriptionOrder
-              ? 'Mulai Senin, 11:30 WIB'
+              ? 'Mulai Senin, 12:00 WIB'
               : menu.selectedDeliverySchedule,
           deliveryBatch: _isSubscriptionOrder
               ? 'Pagi/Siang'
@@ -672,7 +672,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         await NotificationService.instance.addSubscriptionNotification(
           orderId: paidPayment.orderId,
           packageName: paidPayment.packageName ?? 'Paket Langganan NutriMeal',
-          schedule: paidPayment.deliveryTime ?? 'Mulai Senin, 11:30 WIB',
+          schedule: paidPayment.deliveryTime ?? 'Mulai Senin, 12:00 WIB',
           customerId: auth.customerId,
         );
       } else {
@@ -703,7 +703,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
               paidPayment.packageName ??
               'Menu Sehat NutriMeal',
           firstMealImage: paidPayment.firstMealImage ?? '',
-          deliveryTime: paidPayment.deliveryTime ?? '11:30 - 13:00 WIB',
+          deliveryTime: paidPayment.deliveryTime ?? '12:00 - 13:00 WIB',
           isSubscription: paidPayment.isSubscription,
           customerAddress: paidPayment.customerAddress ?? '',
         ),
@@ -1832,7 +1832,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                           ),
                         ),
                         label: Text(
-                          '⚡ Simulasikan Bayar Lunas (Sandbox)',
+                          'Simulasikan Bayar Lunas (Sandbox)',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -1892,10 +1892,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         'Ongkos Kirim',
                         _formatRupiah(payment.shippingFee),
                       ),
-                    ],
-                    if (payment.tax > 0) ...[
-                      const SizedBox(height: 6),
-                      _priceRow('Pajak (5%)', _formatRupiah(payment.tax)),
                     ],
                     if (payment.discount > 0) ...[
                       const SizedBox(height: 6),

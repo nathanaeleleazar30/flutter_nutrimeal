@@ -199,7 +199,7 @@ class NotificationService {
   Future<void> addSubscriptionNotification({
     required String orderId,
     required String packageName,
-    String schedule = 'Mulai Senin, 11:30 WIB (Makan Siang & Malam)',
+    String schedule = 'Mulai Senin, 12:00 WIB (Makan Siang & Malam)',
     String? customerId,
   }) async {
     await addOrderNotification(

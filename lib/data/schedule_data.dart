@@ -98,7 +98,7 @@ List<DaySchedule> buildRealtimeCateringSchedules({
                 ? rawTags
                 : [m.category ?? 'Sehat', '${m.calories} kkal'],
             deliveryTime: m.deliveryTime ??
-                (isDinner ? '18:00 - 19:30 WIB' : '11:30 - 13:00 WIB'),
+                (isDinner ? '18:00 - 19:00 WIB' : '12:00 - 13:00 WIB'),
             calories: m.calories ?? 400,
           ),
         );

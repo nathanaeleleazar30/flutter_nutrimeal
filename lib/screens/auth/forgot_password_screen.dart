@@ -25,7 +25,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     final authController = context.read<AuthController>();
     final email = _emailController.text.trim();
 
@@ -42,20 +42,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _localError = null;
     });
 
-    Future.delayed(const Duration(milliseconds: 700), () {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
+    final res = await authController.sendForgotPasswordOtp(email: email);
+    if (!mounted) return;
 
-      // Navigate to Verify Email Screen passing the email
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => VerifyEmailScreen(email: email),
-        ),
-      );
+    setState(() {
+      _isLoading = false;
     });
+
+    if (!res.success) {
+      setState(() {
+        _localError = res.message;
+      });
+      return;
+    }
+
+    // Navigate to Verify Email Screen passing the email (Forgot Password mode)
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            VerifyEmailScreen(email: email, isForgotPassword: true),
+      ),
+    );
   }
 
   @override

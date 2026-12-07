@@ -14,6 +14,7 @@ class MealRepository {
   final AppDatabase _db;
   final PreferencesService _prefs;
   final Map<String, MealAvailability> _availabilityByMealId = {};
+  final Map<String, int> _orderCountByMealId = {};
   bool _hasHydratedAvailability = false;
 
   MealRepository({AppDatabase? database, PreferencesService? preferences})
@@ -30,6 +31,8 @@ class MealRepository {
           entry.value,
         );
       }
+      final cachedCounts = await _prefs.getMealOrderCountMap();
+      _orderCountByMealId.addAll(cachedCounts);
     } catch (_) {}
   }
 
@@ -87,13 +90,24 @@ class MealRepository {
 
             final Map<String, Map<String, dynamic>> rawAvailabilityToPersist =
                 {};
+            final Map<String, int> orderCountsToPersist = {};
             _availabilityByMealId.clear();
+            _orderCountByMealId.clear();
 
             final entries = rawList.map((e) {
               final json = e as Map<String, dynamic>;
               final mealId =
                   json['id']?.toString() ??
                   'item-${DateTime.now().millisecondsSinceEpoch}';
+              final parsedOrderCount =
+                  int.tryParse(
+                    '${json['order_count'] ?? json['orders_count'] ?? json['total_orders'] ?? json['sold_count'] ?? 0}',
+                  ) ??
+                  0;
+              if (parsedOrderCount > 0) {
+                _orderCountByMealId[mealId] = parsedOrderCount;
+                orderCountsToPersist[mealId] = parsedOrderCount;
+              }
               if (json['availability'] is Map) {
                 final availMap = Map<String, dynamic>.from(
                   json['availability'] as Map,
@@ -143,9 +157,10 @@ class MealRepository {
                 tags: Value(tagsList.join(',')),
                 schedule: Value(json['schedule']?.toString() ?? 'Setiap Hari'),
                 deliveryTime: Value(
-                  json['delivery_time']?.toString() ??
-                      json['deliveryTime']?.toString() ??
-                      '11:30 - 13:00 WIB',
+                  MenuItem.normalizeDeliveryTime(
+                    json['delivery_time']?.toString() ??
+                        json['deliveryTime']?.toString(),
+                  ),
                 ),
                 protein: Value(json['protein']?.toString() ?? '30g'),
                 fat: Value(json['fat']?.toString() ?? '10g'),
@@ -155,9 +170,10 @@ class MealRepository {
               );
             }).toList();
 
-            // Simpan availability cache sebelum atomic DB write agar .watch() menerima data terbaru
+            // Simpan availability & order count cache sebelum atomic DB write
             _hasHydratedAvailability = true;
             await _prefs.saveMealAvailabilityMap(rawAvailabilityToPersist);
+            await _prefs.saveMealOrderCountMap(orderCountsToPersist);
 
             // Requirement 1.e: Terapkan Database Transaction untuk membungkus
             // operasi penulisan multi-baris secara atomik
@@ -251,8 +267,9 @@ class MealRepository {
       description: meal.description,
       tags: tags,
       schedule: meal.schedule,
-      deliveryTime: meal.deliveryTime,
+      deliveryTime: MenuItem.normalizeDeliveryTime(meal.deliveryTime),
       discountPercent: meal.discountPercent,
+      orderCount: _orderCountByMealId[meal.id] ?? 0,
       availability: _availabilityByMealId[meal.id],
       nutrition: NutritionInfo(
         calories: meal.calories,

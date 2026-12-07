@@ -103,6 +103,14 @@ class ApiConfig {
   static List<String> get candidateVerifyEmailUrls =>
       _buildCandidates('/api/auth/verify-email');
 
+  /// Daftar URL alternatif backend untuk Lupa Password (kirim OTP, cek OTP, & reset sandi)
+  static List<String> get candidateForgotPasswordSendOtpUrls =>
+      _buildCandidates('/api/auth/forgot-password');
+  static List<String> get candidateForgotPasswordVerifyOtpUrls =>
+      _buildCandidates('/api/auth/verify-reset-otp');
+  static List<String> get candidateResetPasswordUrls =>
+      _buildCandidates('/api/auth/reset-password');
+
   /// Daftar URL alternatif backend untuk Meals (Menu Makanan)
   static List<String> get candidateMealsUrls => _buildCandidates('/api/meals');
 
