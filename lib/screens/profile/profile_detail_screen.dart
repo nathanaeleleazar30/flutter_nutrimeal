@@ -10,6 +10,7 @@ import '../../controllers/auth_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/center_feedback_toast.dart';
 import '../address_screen.dart';
+import '../auth/verify_email_screen.dart';
 import '../bantuan_faq_screen.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
@@ -115,18 +116,24 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ElevatedButton(
             onPressed: () async {
               final newName = controller.text.trim();
-              if (newName.isNotEmpty) {
-                setState(() => _name = newName);
-                Navigator.pop(ctx);
-                final auth = context.read<AuthController>();
-                final ok = await auth.updateCustomerProfile(name: newName);
-                if (ok) {
-                  _showSuccessToast(
-                    'Nama profil berhasil disimpan ke backend MySQL!',
-                  );
-                } else {
-                  _showSuccessToast('Nama diperbarui secara lokal');
-                }
+              if (newName.isEmpty) {
+                _showErrorToast('Nama lengkap tidak boleh kosong.');
+                return;
+              }
+              final previousName = _name;
+              Navigator.pop(ctx);
+              final auth = context.read<AuthController>();
+              final ok = await auth.updateCustomerProfile(name: newName);
+              if (!mounted) return;
+              if (ok) {
+                setState(() => _name = auth.currentUserName ?? newName);
+                _showSuccessToast('Nama profil berhasil diperbarui!');
+              } else {
+                setState(() => _name = previousName);
+                _showErrorToast(
+                  auth.generalError ??
+                      'Gagal menyimpan nama profil. Periksa koneksi Anda.',
+                );
               }
             },
             style: ElevatedButton.styleFrom(
@@ -193,7 +200,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         _pendingImageFile = pickedFile;
         _isSaving = true;
       });
-      _showSuccessToast('Mengunggah foto profil dari perangkat ke server...');
+      _showSuccessToast('Mengunggah foto profil...');
 
       final uploadedUrl = await auth.uploadProfileImage(pickedFile);
 
@@ -206,19 +213,15 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         final ok = await auth.updateCustomerProfile(avatarUrl: uploadedUrl);
         if (!mounted) return;
         if (ok) {
-          _showSuccessToast(
-            'Foto profil baru berhasil diunggah & disimpan ke MySQL!',
-          );
+          _showSuccessToast('Foto profil berhasil diperbarui!');
         } else {
           _showErrorToast(
-            'Foto terunggah, tetapi gagal menyimpan ke database server.',
+            'Foto terunggah, tetapi gagal menyimpan perubahan profil.',
           );
         }
       } else {
         if (!mounted) return;
-        _showErrorToast(
-          'Gagal mengunggah foto ke backend server. Periksa koneksi.',
-        );
+        _showErrorToast('Gagal mengunggah foto profil. Periksa koneksi Anda.');
       }
     } catch (e) {
       if (!mounted) return;
@@ -556,6 +559,37 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
+  Future<void> _startEmailVerificationFlow() async {
+    final targetEmail = _email.trim();
+    if (targetEmail.isEmpty || !targetEmail.contains('@')) {
+      _showErrorToast('Masukkan alamat email yang valid terlebih dahulu.');
+      return;
+    }
+
+    final auth = context.read<AuthController>();
+    final sendResult = await auth.sendEmailVerification(email: targetEmail);
+    if (!mounted) return;
+
+    if (!sendResult.success) {
+      _showErrorToast(sendResult.message);
+      return;
+    }
+
+    _showSuccessToast(sendResult.message);
+    final verified = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VerifyEmailScreen(
+          email: targetEmail,
+          isAccountVerification: true,
+        ),
+      ),
+    );
+    if (verified == true && mounted) {
+      _loadProfileFromBackend();
+    }
+  }
+
   void _showEditEmailDialog() {
     final controller = TextEditingController(text: _email);
     showDialog(
@@ -614,18 +648,39 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ElevatedButton(
             onPressed: () async {
               final newEmail = controller.text.trim();
-              if (newEmail.isNotEmpty && newEmail.contains('@')) {
-                setState(() => _email = newEmail);
-                Navigator.pop(ctx);
-                final auth = context.read<AuthController>();
-                final ok = await auth.updateCustomerProfile(email: newEmail);
-                if (ok) {
-                  _showSuccessToast(
-                    'Alamat email berhasil disimpan ke backend MySQL!',
-                  );
+              final emailValid = RegExp(
+                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+              ).hasMatch(newEmail);
+              if (!emailValid) {
+                _showErrorToast('Masukkan format alamat email yang valid.');
+                return;
+              }
+              final previousEmail = _email;
+              Navigator.pop(ctx);
+              final auth = context.read<AuthController>();
+              final ok = await auth.updateCustomerProfile(email: newEmail);
+              if (!mounted) return;
+              if (ok) {
+                final savedEmail = auth.currentUserEmail?.trim() ?? '';
+                if (savedEmail.toLowerCase() == newEmail.toLowerCase()) {
+                  setState(() => _email = savedEmail);
+                  _showSuccessToast('Alamat email berhasil diperbarui!');
                 } else {
-                  _showSuccessToast('Email diperbarui secara lokal');
+                  setState(
+                    () => _email = savedEmail.isNotEmpty
+                        ? savedEmail
+                        : previousEmail,
+                  );
+                  _showErrorToast(
+                    'Alamat email belum dapat diubah saat ini. Coba lagi nanti.',
+                  );
                 }
+              } else {
+                setState(() => _email = previousEmail);
+                _showErrorToast(
+                  auth.generalError ??
+                      'Gagal menyimpan alamat email. Periksa koneksi Anda.',
+                );
               }
             },
             style: ElevatedButton.styleFrom(
@@ -706,18 +761,34 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ElevatedButton(
             onPressed: () async {
               final newPhone = controller.text.trim();
-              if (newPhone.isNotEmpty) {
-                setState(() => _phone = newPhone);
-                Navigator.pop(ctx);
-                final auth = context.read<AuthController>();
-                final ok = await auth.updateCustomerProfile(phone: newPhone);
-                if (ok) {
-                  _showSuccessToast(
-                    'Nomor WhatsApp berhasil disimpan ke backend MySQL!',
-                  );
-                } else {
-                  _showSuccessToast('Nomor diperbarui secara lokal');
-                }
+              final digitsOnly = newPhone.replaceAll(RegExp(r'[^0-9]'), '');
+              final isIndonesianWa =
+                  (digitsOnly.startsWith('08') || digitsOnly.startsWith('628')) &&
+                  digitsOnly.length >= 10 &&
+                  digitsOnly.length <= 15;
+              if (!isIndonesianWa) {
+                _showErrorToast(
+                  'Format nomor WhatsApp tidak valid (contoh: 081234567890 atau +6281234567890).',
+                );
+                return;
+              }
+              final previousPhone = _phone;
+              Navigator.pop(ctx);
+              final auth = context.read<AuthController>();
+              final ok = await auth.updateCustomerProfile(phone: newPhone);
+              if (!mounted) return;
+              if (ok) {
+                final savedPhone = auth.customerPhone?.trim() ?? '';
+                setState(
+                  () => _phone = savedPhone.isNotEmpty ? savedPhone : newPhone,
+                );
+                _showSuccessToast('Nomor WhatsApp berhasil diperbarui!');
+              } else {
+                setState(() => _phone = previousPhone);
+                _showErrorToast(
+                  auth.generalError ??
+                      'Gagal menyimpan nomor WhatsApp. Periksa koneksi Anda.',
+                );
               }
             },
             style: ElevatedButton.styleFrom(
@@ -847,8 +918,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     );
                     if (res['success'] == true) {
                       _showSuccessToast(
-                        res['message'] ??
-                            'Kata sandi berhasil diperbarui di database MySQL!',
+                        res['message'] ?? 'Kata sandi berhasil diperbarui!',
                       );
                     } else {
                       _showErrorToast(
@@ -1255,33 +1325,54 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_rounded,
-                          color: Color(0xFF166534),
-                          size: 12,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          'Terverifikasi',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF166534),
+                  Builder(
+                    builder: (context) {
+                      final isVerified = context
+                          .watch<AuthController>()
+                          .isEmailVerified;
+                      return GestureDetector(
+                        onTap: isVerified ? null : _startEmailVerificationFlow,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isVerified
+                                ? const Color(0xFFDCFCE7)
+                                : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(8),
+                            border: isVerified
+                                ? null
+                                : Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                isVerified
+                                    ? Icons.check_rounded
+                                    : Icons.mark_email_unread_outlined,
+                                color: isVerified
+                                    ? const Color(0xFF166534)
+                                    : const Color(0xFFB45309),
+                                size: 12,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                isVerified ? 'Terverifikasi' : 'Verifikasi',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: isVerified
+                                      ? const Color(0xFF166534)
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -1614,7 +1705,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       if (uploadedUrl == null) {
                         setState(() => _isSaving = false);
                         _showErrorToast(
-                          'Gagal mengunggah foto profil ke backend server. Periksa koneksi.',
+                          'Gagal mengunggah foto profil. Periksa koneksi Anda.',
                         );
                         return;
                       }
@@ -1637,8 +1728,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     if (ok) {
                       CenterFeedbackToast.showSuccess(
                         context,
-                        message:
-                            'Semua informasi pribadi berhasil disimpan ke Database MySQL!',
+                        message: 'Semua informasi pribadi berhasil disimpan!',
                       );
                       Navigator.pop(context);
                     } else {

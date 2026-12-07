@@ -8,23 +8,9 @@ class ApiConfig {
   static const String _defaultAndroidClientId =
       '326249737628-2glmsskab2ds7pe1p4f76hff1sp45vh3.apps.googleusercontent.com';
 
-  /// Google OAuth Web Client ID (dapat dioverride via: --dart-define=GOOGLE_WEB_CLIENT_ID=...)
-  static const String webClientId = String.fromEnvironment(
-    'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: _defaultWebClientId,
-  );
-
-  /// Google OAuth Android Client ID (dapat dioverride via: --dart-define=GOOGLE_ANDROID_CLIENT_ID=...)
-  static const String androidClientId = String.fromEnvironment(
-    'GOOGLE_ANDROID_CLIENT_ID',
-    defaultValue: _defaultAndroidClientId,
-  );
-
-  /// IP Wi-Fi komputer host untuk pengujian lokal HP fisik via LAN (dapat dioverride via: --dart-define=HOST_LAN_IP=...)
-  static const String hostLanIp = String.fromEnvironment(
-    'HOST_LAN_IP',
-    defaultValue: '192.168.100.1',
-  );
+  /// IP Wi-Fi komputer host saat ini — sesuaikan dengan IP lokal laptop/PC
+  /// Ganti ini dengan IP Wi-Fi laptop/PC Anda jika menggunakan HP fisik
+  static const String hostLanIp = '172.16.30.242';
 
   /// URL Produksi Backend (disetel via build flag: --dart-define=API_URL=https://api.domain.com)
   static const String productionApiUrl = String.fromEnvironment('API_URL');
@@ -116,6 +102,12 @@ class ApiConfig {
   /// Daftar URL alternatif backend untuk Login (email+password)
   static List<String> get candidateLoginUrls =>
       _buildCandidates('/api/auth/login');
+
+  /// Daftar URL alternatif backend untuk Verifikasi Email (kirim & cek OTP)
+  static List<String> get candidateSendVerificationUrls =>
+      _buildCandidates('/api/auth/send-email-verification');
+  static List<String> get candidateVerifyEmailUrls =>
+      _buildCandidates('/api/auth/verify-email');
 
   /// Daftar URL alternatif backend untuk Meals (Menu Makanan)
   static List<String> get candidateMealsUrls => _buildCandidates('/api/meals');

@@ -16,13 +16,11 @@ import '../login_screen.dart';
 import '../main_navigation_shell.dart';
 import '../menu_detail_screen.dart';
 import '../notifikasi_screen.dart';
-import '../nutribot_chat_screen.dart';
 import '../profile_detail_screen.dart';
 import '../profile_screen.dart';
 
 enum ViewMode {
   jadwal,
-  chatAi,
   chatAdmin,
   profil,
   profilDetail,
@@ -88,11 +86,6 @@ class _PreviewShellState extends State<PreviewShell> {
                         title: 'Jadwal',
                         icon: Icons.calendar_today_rounded,
                         mode: ViewMode.jadwal,
-                      ),
-                      _buildSwitchItem(
-                        title: 'Chat AI (NutriBot)',
-                        icon: Icons.smart_toy_rounded,
-                        mode: ViewMode.chatAi,
                       ),
                       _buildSwitchItem(
                         title: 'Chat Admin',
@@ -224,8 +217,6 @@ class _PreviewShellState extends State<PreviewShell> {
     switch (_currentMode) {
       case ViewMode.jadwal:
         return const JadwalScreen();
-      case ViewMode.chatAi:
-        return const NutriBotChatScreen();
       case ViewMode.chatAdmin:
         return const AdminChatScreen();
       case ViewMode.profil:
@@ -276,11 +267,7 @@ class _PreviewShellState extends State<PreviewShell> {
         'widget': const JadwalScreen(),
       },
       {
-        'title': '2. NutriBot AI Chat (Frame 33)',
-        'widget': const NutriBotChatScreen(),
-      },
-      {
-        'title': '3. Admin NutriCare Chat (Frame Pesan)',
+        'title': '2. Admin NutriCare Chat (Frame Pesan)',
         'widget': const AdminChatScreen(),
       },
       {'title': '4. Profil Saya (Frame 36)', 'widget': const ProfileScreen()},
