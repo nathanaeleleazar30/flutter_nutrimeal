@@ -55,6 +55,7 @@ class AuthController extends ChangeNotifier {
   String _customerDietGoal = 'Belum diatur';
   int _customerTargetCalories = 0;
   bool _customerTwoFactorAuth = false;
+  bool _isEmailVerified = false;
 
   void _resetCustomerProfile() {
     _customerAvatarUrl = null;
@@ -67,6 +68,7 @@ class AuthController extends ChangeNotifier {
     _customerDietGoal = 'Belum diatur';
     _customerTargetCalories = 0;
     _customerTwoFactorAuth = false;
+    _isEmailVerified = false;
   }
 
   // Selected Google Account (only set after successful real Google Sign-In)
@@ -94,6 +96,7 @@ class AuthController extends ChangeNotifier {
   String get customerDietGoal => _customerDietGoal;
   int get customerTargetCalories => _customerTargetCalories;
   bool get customerTwoFactorAuth => _customerTwoFactorAuth;
+  bool get isEmailVerified => _isEmailVerified;
 
   String? get namaError => _namaError;
   String? get emailError => _emailError;
@@ -647,6 +650,19 @@ class AuthController extends ChangeNotifier {
           data['two_factor_auth'] == true ||
           data['two_factor_auth'] == '1';
     }
+    final rawVerified =
+        data['email_verified'] ?? data['is_verified'] ?? data['verified'];
+    if (rawVerified != null) {
+      _isEmailVerified =
+          rawVerified == true ||
+          rawVerified == 1 ||
+          rawVerified.toString() == '1' ||
+          rawVerified.toString().toLowerCase() == 'true';
+    } else if (data['email_verified_at'] != null &&
+        data['email_verified_at'].toString().trim().isNotEmpty &&
+        data['email_verified_at'].toString().trim() != 'null') {
+      _isEmailVerified = true;
+    }
   }
 
   Future<void> fetchCustomerProfile() async {
@@ -700,7 +716,14 @@ class AuthController extends ChangeNotifier {
         try {
           final url = Uri.parse('$base/$id');
           final response = await http
-              .get(url, headers: {'Content-Type': 'application/json'})
+              .get(
+                url,
+                headers: {
+                  'Content-Type': 'application/json',
+                  if (token != null && token.isNotEmpty)
+                    'Authorization': 'Bearer $token',
+                },
+              )
               .timeout(const Duration(seconds: 5));
 
           if (response.statusCode == 200) {
@@ -772,13 +795,8 @@ class AuthController extends ChangeNotifier {
 
     final targetId = _customerId;
     if (targetId == null || targetId.isEmpty) {
-      if (kDebugMode)
-        print(
-          '[NutriMeal Auth] ⚠️ Tidak ada customerId aktif. Memperbarui lokal.',
-        );
-      if (name != null) _currentUserName = name;
-      if (email != null) _currentUserEmail = email;
-      if (avatarUrl != null) _customerAvatarUrl = avatarUrl;
+      _generalError =
+          'ID akun tidak ditemukan. Silakan login ulang sebelum menyimpan.';
       _isLoading = false;
       notifyListeners();
       return false;
@@ -807,12 +825,22 @@ class AuthController extends ChangeNotifier {
         final response = await http
             .put(
               url,
-              headers: {'Content-Type': 'application/json'},
+              headers: {
+                'Content-Type': 'application/json',
+                if (_authToken != null && _authToken!.isNotEmpty)
+                  'Authorization': 'Bearer $_authToken',
+              },
               body: jsonEncode(payload),
             )
             .timeout(const Duration(seconds: 6));
 
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        Map<String, dynamic> data = {};
+        if (response.body.isNotEmpty) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            data = decoded;
+          }
+        }
         if (response.statusCode == 200 && data['success'] == true) {
           _applyCustomerData(data['data'] ?? payload);
           await SecureStorageService.instance.saveUserCredentials(
@@ -826,7 +854,11 @@ class AuthController extends ChangeNotifier {
           return true;
         } else {
           _generalError =
-              data['message'] ?? 'Gagal memperbarui profil di server.';
+              data['message']?.toString() ??
+              'Gagal memperbarui profil di server (${response.statusCode}).';
+          if (response.statusCode >= 400 && response.statusCode < 500) {
+            break;
+          }
         }
       } catch (e) {
         if (kDebugMode)
