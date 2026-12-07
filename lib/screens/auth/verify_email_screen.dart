@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../controllers/auth_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/widgets/center_feedback_toast.dart';
@@ -7,10 +9,12 @@ import '../../widgets/custom_button.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
+  final bool isAccountVerification;
 
   const VerifyEmailScreen({
     super.key,
     this.email = 'aurelrelianrachmad@student.ub.ac.id',
+    this.isAccountVerification = false,
   });
 
   @override
@@ -24,6 +28,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   );
   final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
   bool _isLoading = false;
+  bool _isResending = false;
 
   @override
   void dispose() {
@@ -36,7 +41,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     super.dispose();
   }
 
-  void _handleConfirm() {
+  Future<void> _handleConfirm() async {
     final otp = _controllers.map((c) => c.text).join();
     if (otp.length < 4) {
       CenterFeedbackToast.showError(
@@ -49,6 +54,22 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     setState(() {
       _isLoading = true;
     });
+
+    if (widget.isAccountVerification) {
+      final auth = context.read<AuthController>();
+      final result = await auth.verifyEmailOtp(email: widget.email, otp: otp);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      if (result.success) {
+        CenterFeedbackToast.showSuccess(context, message: result.message);
+        Navigator.pop(context, true);
+      } else {
+        CenterFeedbackToast.showError(context, message: result.message);
+      }
+      return;
+    }
 
     Future.delayed(const Duration(milliseconds: 900), () {
       if (!mounted) return;
@@ -63,6 +84,21 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
       Navigator.popUntil(context, (route) => route.isFirst);
     });
+  }
+
+  Future<void> _handleResendOtp() async {
+    if (_isResending) return;
+    setState(() => _isResending = true);
+    final result = await context.read<AuthController>().sendEmailVerification(
+      email: widget.email,
+    );
+    if (!mounted) return;
+    setState(() => _isResending = false);
+    if (result.success) {
+      CenterFeedbackToast.showSuccess(context, message: result.message);
+    } else {
+      CenterFeedbackToast.showError(context, message: result.message);
+    }
   }
 
   @override
@@ -219,6 +255,23 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                 showArrow: false,
                                 onPressed: _handleConfirm,
                               ),
+
+                        if (widget.isAccountVerification) ...[
+                          const SizedBox(height: 14),
+                          TextButton(
+                            onPressed: _isResending ? null : _handleResendOtp,
+                            child: Text(
+                              _isResending
+                                  ? 'Mengirim ulang...'
+                                  : 'Kirim ulang kode verifikasi',
+                              style: AppTextStyles.inputText.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryGreen,
+                              ),
+                            ),
+                          ),
+                        ],
 
                         const SizedBox(height: 40),
                       ],

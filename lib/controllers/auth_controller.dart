@@ -842,7 +842,16 @@ class AuthController extends ChangeNotifier {
           }
         }
         if (response.statusCode == 200 && data['success'] == true) {
+          final prevEmail = _currentUserEmail?.trim().toLowerCase();
           _applyCustomerData(data['data'] ?? payload);
+          if (email != null &&
+              prevEmail != null &&
+              email.trim().toLowerCase() != prevEmail &&
+              (data['data'] is! Map ||
+                  (data['data']['is_verified'] == null &&
+                      data['data']['email_verified'] == null))) {
+            _isEmailVerified = false;
+          }
           await SecureStorageService.instance.saveUserCredentials(
             token: _authToken,
             userId: _customerId,
@@ -870,6 +879,140 @@ class AuthController extends ChangeNotifier {
     _isLoading = false;
     notifyListeners();
     return false;
+  }
+
+  Future<({bool success, String message})> sendEmailVerification({
+    String? email,
+  }) async {
+    final targetEmail = (email ?? _currentUserEmail ?? '').trim();
+    if (targetEmail.isEmpty || !targetEmail.contains('@')) {
+      return (success: false, message: 'Alamat email tidak valid.');
+    }
+
+    for (final urlStr in ApiConfig.candidateSendVerificationUrls) {
+      try {
+        final response = await http
+            .post(
+              Uri.parse(urlStr),
+              headers: {
+                'Content-Type': 'application/json',
+                if (_authToken != null && _authToken!.isNotEmpty)
+                  'Authorization': 'Bearer $_authToken',
+              },
+              body: jsonEncode({
+                'email': targetEmail,
+                if (_customerId != null && _customerId!.isNotEmpty)
+                  'customer_id': _customerId,
+              }),
+            )
+            .timeout(const Duration(seconds: 8));
+
+        Map<String, dynamic> data = {};
+        if (response.body.isNotEmpty) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) data = decoded;
+        }
+
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            data['success'] == true) {
+          return (
+            success: true,
+            message:
+                data['message']?.toString() ??
+                'Kode verifikasi dikirim ke $targetEmail.',
+          );
+        } else {
+          final msg =
+              data['message']?.toString() ??
+              'Gagal mengirim kode verifikasi (${response.statusCode}).';
+          if (response.statusCode >= 400 && response.statusCode < 500) {
+            return (success: false, message: msg);
+          }
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[NutriMeal Auth] sendEmailVerification err: $e');
+        }
+      }
+    }
+
+    return (
+      success: false,
+      message: 'Tidak dapat terhubung ke server untuk mengirim kode OTP.',
+    );
+  }
+
+  Future<({bool success, String message})> verifyEmailOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final targetEmail = email.trim();
+    final cleanOtp = otp.trim();
+    if (targetEmail.isEmpty || cleanOtp.length < 4) {
+      return (
+        success: false,
+        message: 'Harap masukkan kode verifikasi yang valid.',
+      );
+    }
+
+    for (final urlStr in ApiConfig.candidateVerifyEmailUrls) {
+      try {
+        final response = await http
+            .post(
+              Uri.parse(urlStr),
+              headers: {
+                'Content-Type': 'application/json',
+                if (_authToken != null && _authToken!.isNotEmpty)
+                  'Authorization': 'Bearer $_authToken',
+              },
+              body: jsonEncode({
+                'email': targetEmail,
+                'otp': cleanOtp,
+                if (_customerId != null && _customerId!.isNotEmpty)
+                  'customer_id': _customerId,
+              }),
+            )
+            .timeout(const Duration(seconds: 8));
+
+        Map<String, dynamic> data = {};
+        if (response.body.isNotEmpty) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) data = decoded;
+        }
+
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            data['success'] == true) {
+          if (data['data'] is Map) {
+            _applyCustomerData(data['data']);
+          }
+          _isEmailVerified = true;
+          notifyListeners();
+          return (
+            success: true,
+            message:
+                data['message']?.toString() ?? 'Email berhasil diverifikasi!',
+          );
+        } else {
+          final msg =
+              data['message']?.toString() ??
+              'Kode verifikasi salah atau sudah kedaluwarsa.';
+          if (response.statusCode >= 400 && response.statusCode < 500) {
+            return (success: false, message: msg);
+          }
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[NutriMeal Auth] verifyEmailOtp err: $e');
+        }
+      }
+    }
+
+    return (
+      success: false,
+      message: 'Tidak dapat terhubung ke server untuk memverifikasi OTP.',
+    );
   }
 
   Future<Map<String, dynamic>> changeCustomerPassword({
