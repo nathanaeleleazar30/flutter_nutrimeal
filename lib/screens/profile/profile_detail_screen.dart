@@ -614,18 +614,41 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ElevatedButton(
             onPressed: () async {
               final newEmail = controller.text.trim();
-              if (newEmail.isNotEmpty && newEmail.contains('@')) {
-                setState(() => _email = newEmail);
-                Navigator.pop(ctx);
-                final auth = context.read<AuthController>();
-                final ok = await auth.updateCustomerProfile(email: newEmail);
-                if (ok) {
+              final emailValid = RegExp(
+                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+              ).hasMatch(newEmail);
+              if (!emailValid) {
+                _showErrorToast('Masukkan format alamat email yang valid.');
+                return;
+              }
+              final previousEmail = _email;
+              Navigator.pop(ctx);
+              final auth = context.read<AuthController>();
+              final ok = await auth.updateCustomerProfile(email: newEmail);
+              if (!mounted) return;
+              if (ok) {
+                final savedEmail = auth.currentUserEmail?.trim() ?? '';
+                if (savedEmail.toLowerCase() == newEmail.toLowerCase()) {
+                  setState(() => _email = savedEmail);
                   _showSuccessToast(
-                    'Alamat email berhasil disimpan ke backend MySQL!',
+                    'Alamat email berhasil disimpan ke backend!',
                   );
                 } else {
-                  _showSuccessToast('Email diperbarui secara lokal');
+                  setState(
+                    () => _email = savedEmail.isNotEmpty
+                        ? savedEmail
+                        : previousEmail,
+                  );
+                  _showErrorToast(
+                    'Backend tidak memperbarui alamat email. Pastikan endpoint PUT /api/customers/:id mengizinkan update email.',
+                  );
                 }
+              } else {
+                setState(() => _email = previousEmail);
+                _showErrorToast(
+                  auth.generalError ??
+                      'Gagal menyimpan alamat email ke server.',
+                );
               }
             },
             style: ElevatedButton.styleFrom(
@@ -1255,33 +1278,50 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_rounded,
-                          color: Color(0xFF166534),
-                          size: 12,
+                  Builder(
+                    builder: (context) {
+                      final isVerified = context
+                          .watch<AuthController>()
+                          .isEmailVerified;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
                         ),
-                        const SizedBox(width: 3),
-                        Text(
-                          'Terverifikasi',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF166534),
-                          ),
+                        decoration: BoxDecoration(
+                          color: isVerified
+                              ? const Color(0xFFDCFCE7)
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isVerified
+                                  ? Icons.check_rounded
+                                  : Icons.info_outline_rounded,
+                              color: isVerified
+                                  ? const Color(0xFF166534)
+                                  : const Color(0xFFB45309),
+                              size: 12,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              isVerified
+                                  ? 'Terverifikasi'
+                                  : 'Belum Verifikasi',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: isVerified
+                                    ? const Color(0xFF166534)
+                                    : const Color(0xFFB45309),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
