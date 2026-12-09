@@ -1039,8 +1039,39 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             ),
             Row(
               children: [
+                if (controller.voucherCode != null) ...[
+                  GestureDetector(
+                    onTap: () {
+                      controller.removeVoucher();
+                      CenterFeedbackToast.showInfo(
+                        context,
+                        message: 'Pemakaian voucher dibatalkan.',
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Text(
+                        'Batal',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFDC2626),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Text(
-                  'Gunakan',
+                  controller.voucherCode != null ? 'Ubah' : 'Gunakan',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
@@ -1325,6 +1356,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   Widget _buildPriceSummary(NutriMealMenuController controller) {
     final subtotal = controller.subtotal;
     final shipping = controller.shippingFee;
+    final distanceKm = controller.deliveryDistanceKm;
     final shippingDiscount = controller.shippingVoucherDiscount;
     final menuDiscount = controller.menuVoucherDiscount;
     final shippingCode = controller.shippingVoucherCode;
@@ -1351,38 +1383,58 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text(
-                    'Ongkos Kirim',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  if (hasShippingPromo) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        isFreeShipping ? 'Gratis Ongkir' : 'Promo Ongkir',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF166534),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          distanceKm != null
+                              ? 'Ongkos Kirim (${distanceKm.toStringAsFixed(1)} km)'
+                              : 'Ongkos Kirim',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            color: const Color(0xFF64748B),
+                          ),
                         ),
+                        if (hasShippingPromo) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isFreeShipping ? 'Gratis Ongkir' : 'Promo Ongkir',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF166534),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      distanceKm != null
+                          ? 'Dari Fakultas Vokasi UB Dieng • Rp2.000/km'
+                          : 'Dari Fakultas Vokasi UB Dieng (pin peta untuk jarak)',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        color: const Color(0xFF94A3B8),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
               Text(
                 _formatRupiah(shipping),

@@ -7,6 +7,7 @@ class AiPlannerRequest {
   final int budget;
   final String tastePreference;
   final DateTime? eventDate;
+  final String? notes;
 
   AiPlannerRequest({
     required this.eventType,
@@ -14,15 +15,18 @@ class AiPlannerRequest {
     required this.budget,
     this.tastePreference = 'Semua',
     this.eventDate,
+    this.notes,
   });
 
   Map<String, dynamic> toJson() {
+    final cleanNotes = notes?.trim();
     return {
       'event_type': eventType,
       'pax': pax,
       'budget': budget,
       'taste_preference': tastePreference,
       'date': eventDate?.toIso8601String(),
+      if (cleanNotes != null && cleanNotes.isNotEmpty) 'notes': cleanNotes,
     };
   }
 }

@@ -26,10 +26,13 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
       'id': 'pkg-1',
       'name': 'Paket Sehat Diet Mingguan',
       'type': 'Mingguan',
-      'description': '10 Box (Makan Siang & Malam)',
+      'description': '10 Porsi • 5 Hari Kerja (Siang & Malam)',
       'price': 350000,
       'original_price': 400000,
       'portions': '10 Porsi',
+      'total_portions': 10,
+      'total_days': 5,
+      'meal_slot': 'Siang & Malam',
       'badge': 'Mingguan',
       'is_popular': false,
     },
@@ -37,11 +40,14 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
       'id': 'pkg-popular',
       'name': 'Paket Bulanan Lengkap',
       'type': 'Bulanan',
-      'description': '30 Hari • 60x makan (Siang & Malam)',
+      'description': '60 Porsi • 30 Hari (Rutin Siang & Malam)',
       'price': 750000,
       'original_price': 1000000,
       'discount_percent': '25%',
-      'portions': '60 Box Porsi Penuh',
+      'portions': '60 Porsi',
+      'total_portions': 60,
+      'total_days': 30,
+      'meal_slot': 'Siang & Malam',
       'badge': 'Hemat 25%',
       'is_popular': false,
     },
@@ -49,10 +55,13 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
       'id': 'pkg-2',
       'name': 'Paket Makan Siang Kantor',
       'type': 'Bulanan',
-      'description': '20 Box (Khusus Makan Siang Hari Kerja)',
+      'description': '20 Porsi • 20 Hari Kerja (Khusus Makan Siang)',
       'price': 525000,
       'original_price': 600000,
-      'portions': '20 Box',
+      'portions': '20 Porsi',
+      'total_portions': 20,
+      'total_days': 20,
+      'meal_slot': 'Makan Siang',
       'badge': 'Bulanan',
       'is_popular': false,
     },
@@ -60,10 +69,13 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
       'id': 'pkg-3',
       'name': 'Paket Family Sehat 5 Hari',
       'type': 'Mingguan',
-      'description': '20 Porsi Keluarga (Lauk Pauk & Sayur Lengkap)',
+      'description': '20 Porsi Keluarga • 5 Hari (Siang & Malam)',
       'price': 680000,
       'original_price': 750000,
       'portions': '20 Porsi Keluarga',
+      'total_portions': 20,
+      'total_days': 5,
+      'meal_slot': 'Siang & Malam',
       'badge': 'Keluarga',
       'is_popular': false,
     },
@@ -194,6 +206,10 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
                   children: [
                     // 1. Hero Banner
                     _buildHeroBanner(),
+                    const SizedBox(height: 14),
+
+                    // 1b. Cara Kerja Paket Langganan
+                    _buildHowSubscriptionWorksCard(),
                     const SizedBox(height: 20),
 
                     // 2. Section: Pilih Paket Langganan
@@ -488,6 +504,52 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
     );
   }
 
+  Widget _buildHowSubscriptionWorksCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: Color(0xFF15803D),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Cara Kerja Langganan Rutin',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF14532D),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '• Pengiriman otomatis setiap hari sesuai kuota porsi & sesi paket (contoh: 60 Porsi / 30 Hari = Siang 12:00-13:00 WIB & Malam 18:00-19:00 WIB).\n'
+            '• Jika ada beberapa pilihan menu di sesi yang sama, Anda dapat memilih menu sebelum batas waktu (11:00 WIB Siang / 17:00 WIB Malam).\n'
+            '• Bila tidak memilih hingga batas waktu, sistem otomatis mengirimkan menu Best Seller hari itu.',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11,
+              color: const Color(0xFF166534),
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTierCard({
     required int index,
     required String title,
@@ -653,7 +715,7 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    'Gratis Ongkir Sepuasnya',
+                                    'Pilih Menu / Auto Best Seller',
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 10,
                                       color: const Color(0xFF0F8A50),

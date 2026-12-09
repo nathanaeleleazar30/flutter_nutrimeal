@@ -34,6 +34,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
   final TextEditingController _budgetController = TextEditingController(
     text: '750000',
   );
+  final TextEditingController _notesController = TextEditingController();
   String _selectedEventType = 'Rapat Kantor';
   int _pax = 25;
   String _selectedTaste = 'Semua';
@@ -42,6 +43,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
   // AI Generation state
   bool _isLoading = false;
   String? _errorMessage;
+  String? _engineName;
   List<AiPlannedPackage> _packages = [];
   int _selectedPackageIndex = 1; // Default ke "Seimbang" jika tersedia
 
@@ -64,6 +66,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
   @override
   void dispose() {
     _budgetController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -102,6 +105,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
       budget: budget,
       tastePreference: _selectedTaste,
       eventDate: _selectedDate,
+      notes: _notesController.text.trim(),
     );
 
     final result = await AiPlannerService.instance.generatePlan(request);
@@ -112,6 +116,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
       setState(() {
         _isLoading = false;
         _packages = result.packages;
+        _engineName = result.engine;
         // Pilih paket seimbang jika ada (index 1), atau index 0
         _selectedPackageIndex = result.packages.length > 1 ? 1 : 0;
         _errorMessage = null;
@@ -119,6 +124,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
     } else {
       setState(() {
         _isLoading = false;
+        _engineName = null;
         _errorMessage = result.message;
       });
     }
@@ -612,9 +618,61 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
               );
             }).toList(),
           ),
+          const SizedBox(height: 18),
+
+          // 5. Catatan / Request Khusus untuk AI (Opsional)
+          Text(
+            'Catatan / Request Khusus untuk AI (Opsional)',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _notesController,
+            maxLines: 2,
+            minLines: 1,
+            textInputAction: TextInputAction.done,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textDark,
+            ),
+            decoration: InputDecoration(
+              hintText:
+                  'Misal: banyakin lauk ayam, cocok untuk tamu kantor',
+              hintStyle: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                color: const Color(0xFF94A3B8),
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: Color(0xFF16A34A),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
 
-          // 5. Tombol Generate AI
+          // 6. Tombol Generate AI
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -755,6 +813,8 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
   }
 
   Widget _buildResultsHeader() {
+    final isGemini =
+        (_engineName ?? '').toLowerCase().contains('gemini');
     return Row(
       children: [
         Container(
@@ -770,14 +830,33 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        Text(
-          '3 Opsi Paket Rekomendasi AI',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textDark,
+        Expanded(
+          child: Text(
+            '3 Opsi Paket Rekomendasi AI',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
+            ),
           ),
         ),
+        if (isGemini)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF86EFAC)),
+            ),
+            child: Text(
+              'Powered by Gemini AI',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF15803D),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -938,12 +1017,37 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
               color: AppColors.textDark,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            package.tagline,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11.5,
-              color: const Color(0xFF64748B),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFBBF7D0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Alasan Rekomendasi',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF15803D),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  package.tagline,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF166534),
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),

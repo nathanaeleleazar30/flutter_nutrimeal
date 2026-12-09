@@ -8,11 +8,13 @@ class AiPlannerResult {
   final bool success;
   final String? message;
   final List<AiPlannedPackage> packages;
+  final String? engine;
 
   AiPlannerResult({
     required this.success,
     this.message,
     this.packages = const [],
+    this.engine,
   });
 }
 
@@ -54,6 +56,8 @@ class AiPlannerService {
         if (response.statusCode == 200 && decoded['success'] == true) {
           final data = decoded['data'] as Map<String, dynamic>? ?? {};
           final rawPackages = (data['packages'] as List<dynamic>?) ?? [];
+          final engine =
+              data['engine']?.toString() ?? decoded['engine']?.toString();
 
           final baseUrl = url.replaceAll('/api/ai-planner/generate', '');
           final packages = rawPackages
@@ -67,7 +71,11 @@ class AiPlannerService {
               )
               .toList();
 
-          return AiPlannerResult(success: true, packages: packages);
+          return AiPlannerResult(
+            success: true,
+            packages: packages,
+            engine: engine,
+          );
         } else {
           lastErrorMessage =
               decoded['message']?.toString() ??
