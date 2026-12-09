@@ -31,7 +31,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _loadSettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthController>().fetchCustomerProfile();
+      if (!mounted) return;
+      final auth = context.read<AuthController>();
+      auth.fetchCustomerProfile();
+      context.read<NutriMealMenuController>().refreshActiveSubscription(
+        auth.customerId,
+      );
     });
   }
 
@@ -546,19 +551,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildHighlightedSubscriptionCard() {
+    final menuController = context.watch<NutriMealMenuController>();
+    final activeSub = menuController.activeSubscription;
+    final hasSub = activeSub != null;
+    final statusStr = (activeSub?['status'] ?? '').toString();
+    final isPaused = statusStr == 'Dijeda';
+    final pkgName =
+        (activeSub?['package_name'] ?? 'Paket Langganan').toString();
+
+    final cardBg = hasSub
+        ? (isPaused ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4))
+        : const Color(0xFFF8FAFC);
+    final borderColor = hasSub
+        ? (isPaused ? const Color(0xFFFDE68A) : const Color(0xFFDCFCE7))
+        : const Color(0xFFE2E8F0);
+    final iconBg = hasSub
+        ? (isPaused ? const Color(0xFFD97706) : const Color(0xFF0F8A50))
+        : const Color(0xFF94A3B8);
+    final accentColor = hasSub
+        ? (isPaused ? const Color(0xFFB45309) : const Color(0xFF0F8A50))
+        : const Color(0xFF64748B);
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const LanggananSayaScreen()),
-        );
+        ).then((_) {
+          if (!mounted) return;
+          final auth = context.read<AuthController>();
+          context.read<NutriMealMenuController>().refreshActiveSubscription(
+            auth.customerId,
+          );
+        });
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFFF0FDF4),
+          color: cardBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFDCFCE7), width: 1.2),
+          border: Border.all(color: borderColor, width: 1.2),
         ),
         child: Row(
           children: [
@@ -566,11 +598,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0xFF0F8A50),
+                color: iconBg,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(
-                Icons.verified_rounded,
+              child: Icon(
+                hasSub ? Icons.verified_rounded : Icons.calendar_month_rounded,
                 color: Colors.white,
                 size: 20,
               ),
@@ -590,42 +622,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           color: AppColors.textDark,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0F8A50),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'AKTIF',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                      if (hasSub) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: iconBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isPaused ? 'DIJEDA' : 'AKTIF',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Paket Sehat 30 Hari',
+                    hasSub ? pkgName : 'Belum ada paket langganan aktif',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F8A50),
+                      color: accentColor,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: Color(0xFF0F8A50),
+              color: accentColor,
               size: 20,
             ),
           ],

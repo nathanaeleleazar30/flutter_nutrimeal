@@ -78,12 +78,21 @@ class PaymentService {
     List<Map<String, dynamic>>? items,
     String? packageId,
     String? voucherCode,
+    double? latitude,
+    double? longitude,
+    double? distanceKm,
+    int? shippingFee,
   }) async {
     final body = <String, dynamic>{
       if (items != null && items.isNotEmpty) 'items': items,
       if (packageId != null && packageId.isNotEmpty) 'package_id': packageId,
       if (voucherCode != null && voucherCode.trim().isNotEmpty)
         'voucher_code': voucherCode.trim(),
+      'latitude': ?latitude,
+      'longitude': ?longitude,
+      if (distanceKm != null)
+        'distance_km': double.parse(distanceKm.toStringAsFixed(2)),
+      'shipping_fee': ?shippingFee,
     };
 
     final json = await _sendJson(
@@ -117,6 +126,10 @@ class PaymentService {
     String? courierNotes,
     String? kitchenNotes,
     String? cartSignature,
+    double? latitude,
+    double? longitude,
+    double? distanceKm,
+    int? shippingFee,
   }) async {
     final body = <String, dynamic>{
       'idempotency_key': idempotencyKey,
@@ -141,6 +154,11 @@ class PaymentService {
         'kitchen_notes': kitchenNotes.trim(),
       if (cartSignature != null && cartSignature.trim().isNotEmpty)
         'cart_signature': cartSignature.trim(),
+      'latitude': ?latitude,
+      'longitude': ?longitude,
+      if (distanceKm != null)
+        'distance_km': double.parse(distanceKm.toStringAsFixed(2)),
+      'shipping_fee': ?shippingFee,
     };
 
     final json = await _sendJson(

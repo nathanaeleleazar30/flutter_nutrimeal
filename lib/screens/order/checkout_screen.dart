@@ -452,6 +452,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
               : menu.selectedDeliveryBatch,
           day: dayMap[shortDay] ?? 'Senin',
           cartSignature: cartSig,
+          latitude: _isSubscriptionOrder ? null : menu.deliveryAddress.latitude,
+          longitude: _isSubscriptionOrder ? null : menu.deliveryAddress.longitude,
+          distanceKm: _isSubscriptionOrder ? null : menu.deliveryDistanceKm,
+          shippingFee: _isSubscriptionOrder ? 0 : menu.shippingFee,
         );
 
         if (!mounted) return;
@@ -1882,6 +1886,17 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                       _priceRow(
                         'Sesi Pengiriman',
                         '${context.read<NutriMealMenuController>().selectedDeliveryBatch} (${payment.deliveryTime ?? context.read<NutriMealMenuController>().selectedDeliverySchedule})',
+                      ),
+                      const SizedBox(height: 6),
+                    ] else ...[
+                      _priceRow(
+                        'Pengiriman Rutin',
+                        'Sesuai jadwal harian (Siang & Malam)',
+                      ),
+                      const SizedBox(height: 6),
+                      _priceRow(
+                        'Pilihan Menu',
+                        'Pilih sblm cutoff / Auto Best Seller',
                       ),
                       const SizedBox(height: 6),
                     ],

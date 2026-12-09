@@ -146,6 +146,15 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final menuController = context.watch<NutriMealMenuController>();
+    final hasActiveCartVoucher =
+        menuController.voucherDiscount > 0 ||
+        (menuController.voucherCode?.isNotEmpty == true);
+    final hasBottomBar =
+        _selectedShippingVoucher != null ||
+        _selectedMenuVoucher != null ||
+        hasActiveCartVoucher;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
@@ -250,9 +259,7 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
             ),
 
             // Bottom Sticky Bar
-            if (_selectedShippingVoucher != null ||
-                _selectedMenuVoucher != null)
-              _buildBottomBar(context),
+            if (hasBottomBar) _buildBottomBar(context, hasActiveCartVoucher),
           ],
         ),
       ),
@@ -644,13 +651,14 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
     );
   }
 
-  Widget _buildBottomBar(BuildContext context) {
+  Widget _buildBottomBar(BuildContext context, bool hasActiveCartVoucher) {
     final codes = <String>[
       if (_selectedShippingVoucher != null)
         (_selectedShippingVoucher!['code'] ?? '').toString().toUpperCase(),
       if (_selectedMenuVoucher != null)
         (_selectedMenuVoucher!['code'] ?? '').toString().toUpperCase(),
     ].where((c) => c.isNotEmpty).toList();
+    final hasSelection = codes.isNotEmpty;
     final codeSummary = codes.join(' + ');
 
     return Container(
@@ -675,90 +683,138 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: Color(0xFF16A34A),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Voucher Dipilih:',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
+          if (hasSelection) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: Color(0xFF16A34A),
+                      size: 14,
                     ),
-                  ),
-                ],
-              ),
-              Text(
-                codeSummary,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFF16A34A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: () {
-                final controller = context.read<NutriMealMenuController>();
-                final applied = controller.applySelectedVouchers(
-                  shippingVoucher: _selectedShippingVoucher,
-                  menuVoucher: _selectedMenuVoucher,
-                );
-                if (applied) {
-                  Navigator.pop(context);
-                  CenterFeedbackToast.showSuccess(
-                    context,
-                    message:
-                        'Voucher $codeSummary berhasil diterapkan ke keranjang!',
-                  );
-                } else {
-                  CenterFeedbackToast.showError(
-                    context,
-                    message:
-                        'Subtotal belanja belum memenuhi syarat minimum voucher.',
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Gunakan Voucher NutriMeal',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                    const SizedBox(width: 4),
+                    Text(
+                      'Voucher Dipilih:',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
                     ),
+                  ],
+                ),
+                Text(
+                  codeSummary,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF16A34A),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 46,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      context.read<NutriMealMenuController>().removeVoucher();
+                      setState(() {
+                        _selectedShippingVoucher = null;
+                        _selectedMenuVoucher = null;
+                      });
+                      Navigator.pop(context);
+                      CenterFeedbackToast.showInfo(
+                        context,
+                        message: 'Pemakaian voucher dibatalkan.',
+                      );
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC2626),
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      hasSelection ? 'Batalkan' : 'Gajadi Pakai Voucher',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (hasSelection) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: SizedBox(
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        final controller =
+                            context.read<NutriMealMenuController>();
+                        final applied = controller.applySelectedVouchers(
+                          shippingVoucher: _selectedShippingVoucher,
+                          menuVoucher: _selectedMenuVoucher,
+                        );
+                        if (applied) {
+                          Navigator.pop(context);
+                          CenterFeedbackToast.showSuccess(
+                            context,
+                            message:
+                                'Voucher $codeSummary berhasil diterapkan ke keranjang!',
+                          );
+                        } else {
+                          CenterFeedbackToast.showError(
+                            context,
+                            message:
+                                'Subtotal belanja belum memenuhi syarat minimum voucher.',
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Gunakan Voucher',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

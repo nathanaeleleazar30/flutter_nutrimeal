@@ -135,6 +135,17 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Normalisasi nomor telepon Indonesia agar 0857..., +62857..., 62857... konsisten
+  static String normalizePhoneNumber(String raw) {
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('62')) {
+      digits = '0${digits.substring(2)}';
+    } else if (digits.startsWith('8') && digits.length >= 9) {
+      digits = '0$digits';
+    }
+    return digits;
+  }
+
   // Validation Logic
   void clearErrors() {
     _namaError = null;
@@ -374,10 +385,11 @@ class AuthController extends ChangeNotifier {
 
     try {
       // Daftar customer via endpoint customer-register (simpan password ke DB)
+      final normalizedPhone = normalizePhoneNumber(whatsapp);
       final resData = await _postToBackend(ApiConfig.candidateRegisterUrls, {
         'name': nama.trim(),
-        'email': email.trim(),
-        'phone': whatsapp.trim(),
+        'email': email.trim().toLowerCase(),
+        'phone': normalizedPhone.isNotEmpty ? normalizedPhone : whatsapp.trim(),
         'password': password,
       });
 
@@ -390,7 +402,17 @@ class AuthController extends ChangeNotifier {
       }
 
       if (resData['success'] != true) {
-        _generalError = resData['message'] ?? 'Pendaftaran gagal.';
+        final msg = (resData['message'] ?? 'Pendaftaran gagal.').toString();
+        final lower = msg.toLowerCase();
+        if (lower.contains('nomor') ||
+            lower.contains('phone') ||
+            lower.contains('whatsapp') ||
+            lower.contains('telepon')) {
+          _whatsappError = msg;
+        } else if (lower.contains('email')) {
+          _emailError = msg;
+        }
+        _generalError = msg;
         _isLoading = false;
         notifyListeners();
         return false;
@@ -842,10 +864,14 @@ class AuthController extends ChangeNotifier {
       return false;
     }
 
+    final normalizedPhone = phone != null
+        ? normalizePhoneNumber(phone)
+        : (_customerPhone != null ? normalizePhoneNumber(_customerPhone!) : '');
+
     final payload = <String, dynamic>{
       'name': name ?? _currentUserName ?? '',
-      'email': email ?? _currentUserEmail ?? '',
-      'phone': phone ?? _customerPhone ?? '',
+      'email': (email ?? _currentUserEmail ?? '').trim().toLowerCase(),
+      'phone': normalizedPhone,
       'avatar_url': avatarUrl ?? _customerAvatarUrl,
       'address': address ?? _customerAddress ?? '',
       'height_cm': heightCm ?? _customerHeight,

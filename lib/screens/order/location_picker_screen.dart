@@ -44,7 +44,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     with SingleTickerProviderStateMixin {
   late final MapController _mapController;
 
-  // Default coordinate: Malang Center (-7.9826, 112.6308)
+  // Default coordinate: Fakultas Vokasi Universitas Brawijaya Dieng (-7.9718, 112.5963)
   late LatLng _currentCenter;
   double _currentZoom = 16.5;
 
@@ -72,7 +72,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     super.initState();
     _mapController = MapController();
 
-    _currentCenter = widget.initialPosition ?? const LatLng(-7.9826, 112.6308);
+    _currentCenter = widget.initialPosition ?? const LatLng(-7.9718, 112.5963);
     if (widget.initialAddress != null && widget.initialAddress!.isNotEmpty) {
       _detectedAddress = widget.initialAddress!;
       _detectedRoad = widget.initialAddress!.split(',').first;

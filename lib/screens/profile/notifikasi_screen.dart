@@ -30,8 +30,11 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
   Future<void> _loadNotifications() async {
     final auth = context.read<AuthController>();
+    final menuController = context.read<NutriMealMenuController>();
     final customerId = auth.customerId;
     setState(() => _isLoading = true);
+
+    await menuController.syncNewVoucherNotifications(customerId);
 
     List<Map<String, dynamic>> remoteList = [];
     try {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import '../core/constants/api_config.dart';
@@ -9,6 +10,7 @@ import '../data/models/qris_payment.dart';
 import '../data/repositories/meal_repository.dart';
 import '../data/schedule_data.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../services/payment_service.dart';
 
 class NutritionInfo {
@@ -218,10 +220,15 @@ class MenuItem {
     final trimmed = (raw ?? '').trim();
     if (trimmed.isEmpty) return '12:00 - 13:00 WIB';
     final lower = trimmed.toLowerCase();
-    if (lower.contains('11:30') || lower.contains('11.30')) {
+    if (lower.contains('11:30') ||
+        lower.contains('11.30') ||
+        lower.contains('12.00')) {
       return '12:00 - 13:00 WIB';
     }
-    if (lower.contains('19:30') || lower.contains('19.30')) {
+    if (lower.contains('19:30') ||
+        lower.contains('19.30') ||
+        lower.contains('18.00') ||
+        lower.contains('19.00')) {
       return '18:00 - 19:00 WIB';
     }
     return trimmed;
@@ -308,8 +315,11 @@ class MenuItem {
             lower.contains('sore') ||
             lower.contains('dinner') ||
             lower.contains('18:') ||
+            lower.contains('18.') ||
             lower.contains('19:') ||
-            lower.contains('20:')) &&
+            lower.contains('19.') ||
+            lower.contains('20:') ||
+            lower.contains('20.')) &&
         !isBothSessionsDelivery;
   }
 
@@ -337,13 +347,17 @@ class MenuItem {
         lower.contains('pagi') ||
         lower.contains('lunch') ||
         lower.contains('11:') ||
-        lower.contains('12:');
+        lower.contains('11.') ||
+        lower.contains('12:') ||
+        lower.contains('12.');
     final hasDinner =
         lower.contains('malam') ||
         lower.contains('sore') ||
         lower.contains('dinner') ||
         lower.contains('18:') ||
-        lower.contains('19:');
+        lower.contains('18.') ||
+        lower.contains('19:') ||
+        lower.contains('19.');
     return (hasLunch && hasDinner) || lower.contains('semua sesi');
   }
 
@@ -668,7 +682,71 @@ class NutriMealMenuController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> syncNewVoucherNotifications(String? customerId) async {
+    final accountKey = (customerId ?? '').trim().isNotEmpty
+        ? customerId!.trim()
+        : 'guest';
+    try {
+      final vouchers = await ApiService.instance.fetchVouchers();
+      final activeVouchers = vouchers.where((v) {
+        final active = v['is_active'];
+        return active == 1 ||
+            active == true ||
+            active?.toString() == '1' ||
+            active?.toString().toLowerCase() == 'true';
+      }).toList();
+      if (activeVouchers.isEmpty) return;
+
+      final notifiedCodes = (await _prefsService
+              .getNotifiedVoucherCodesForAccount(accountKey))
+          .toSet();
+      List<Map<String, dynamic>> remoteNotifs = [];
+      try {
+        remoteNotifs = await ApiService.instance.fetchNotifications(
+          customerId ?? '',
+        );
+      } catch (_) {}
+
+      bool updated = false;
+      for (final v in activeVouchers) {
+        final code = (v['code'] ?? '').toString().trim().toUpperCase();
+        if (code.isEmpty || notifiedCodes.contains(code)) continue;
+
+        final alreadyInRemote = remoteNotifs.any((n) {
+          final text = '${n['title'] ?? ''} ${n['body'] ?? ''}'.toUpperCase();
+          return text.contains(code);
+        });
+        if (alreadyInRemote) {
+          notifiedCodes.add(code);
+          updated = true;
+          continue;
+        }
+
+        final title = (v['title'] ?? 'Promo Spesial NutriMeal').toString();
+        await NotificationService.instance.addOrderNotification(
+          title: 'Voucher Baru: $title',
+          body: 'Gunakan kode $code untuk mendapatkan potongan spesial di NutriMeal!',
+          type: 'promo',
+          orderId: 'VOUCHER-$code',
+          packageName: title,
+          route: '/voucher-promo',
+          customerId: customerId,
+        );
+        notifiedCodes.add(code);
+        updated = true;
+      }
+
+      if (updated) {
+        await _prefsService.saveNotifiedVoucherCodesForAccount(
+          accountKey,
+          notifiedCodes.toList(),
+        );
+      }
+    } catch (_) {}
+  }
+
   Future<void> refreshUnreadNotificationCount(String? customerId) async {
+    await syncNewVoucherNotifications(customerId);
     List<Map<String, dynamic>> remoteList = [];
     try {
       remoteList = await ApiService.instance.fetchNotifications(
@@ -1070,6 +1148,36 @@ class NutriMealMenuController extends ChangeNotifier {
   Map<String, dynamic>? get selectedSubscriptionPackage =>
       _selectedSubscriptionPackage;
 
+  // Active Subscription State (real-time per akun)
+  Map<String, dynamic>? _activeSubscription;
+  Map<String, dynamic>? get activeSubscription => _activeSubscription;
+  bool get hasActiveSubscription => _activeSubscription != null;
+
+  void setActiveSubscription(Map<String, dynamic>? sub) {
+    _activeSubscription = (sub != null && sub.isNotEmpty) ? sub : null;
+    notifyListeners();
+  }
+
+  Future<void> refreshActiveSubscription(String? customerId) async {
+    final cleanId = (customerId ?? '').trim();
+    if (cleanId.isEmpty) {
+      if (_activeSubscription != null) {
+        _activeSubscription = null;
+        notifyListeners();
+      }
+      return;
+    }
+    try {
+      final list = await ApiService.instance.fetchSubscriptions(cleanId);
+      final found = list.firstWhere(
+        (s) => (s['status'] ?? '').toString() != 'Selesai',
+        orElse: () => {},
+      );
+      _activeSubscription = found.isNotEmpty ? found : null;
+      notifyListeners();
+    } catch (_) {}
+  }
+
   void setSelectedSubscriptionPackage(Map<String, dynamic>? package) {
     _selectedSubscriptionPackage = package;
     notifyListeners();
@@ -1223,12 +1331,49 @@ class NutriMealMenuController extends ChangeNotifier {
     _prefsService.saveCartForAccount(key, serialized).catchError((_) {});
   }
 
+  // Lokasi Dapur / Origin Pengiriman: Fakultas Vokasi Universitas Brawijaya Dieng
+  static const double kitchenLatitude = -7.9718;
+  static const double kitchenLongitude = 112.5963;
+  static const String kitchenName = 'Fakultas Vokasi UB Dieng';
+  static const int shippingRatePerKm = 2000;
+
+  double? get deliveryDistanceKm {
+    final lat = deliveryAddress.latitude;
+    final lng = deliveryAddress.longitude;
+    if (lat == null || lng == null) return null;
+    return _haversineKm(kitchenLatitude, kitchenLongitude, lat, lng);
+  }
+
+  static double _haversineKm(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    const r = 6371.0; // Radius bumi dalam km
+    final dLat = (lat2 - lat1) * math.pi / 180.0;
+    final dLon = (lon2 - lon1) * math.pi / 180.0;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180.0) *
+            math.cos(lat2 * math.pi / 180.0) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return r * c;
+  }
+
   // Price Calculations
   int get subtotal => _cartItems.fold(0, (sum, i) => sum + i.totalPrice);
 
   int get tax => 0;
 
-  int get shippingFee => _cartItems.isEmpty ? 0 : 10000;
+  int get shippingFee {
+    if (_cartItems.isEmpty) return 0;
+    final km = deliveryDistanceKm;
+    if (km == null) return 10000;
+    final calculated = (km * shippingRatePerKm).round();
+    return calculated < shippingRatePerKm ? shippingRatePerKm : calculated;
+  }
 
   String? _shippingVoucherCode;
   String? get shippingVoucherCode => _shippingVoucherCode;
@@ -1460,6 +1605,7 @@ class NutriMealMenuController extends ChangeNotifier {
     _activeAccountKey = null;
     _hasSyncedAccountData = false;
     _selectedSubscriptionPackage = null;
+    _activeSubscription = null;
     _activePendingPayment = null;
     _cachedIdempotencyKey = null;
     _cachedIdempotencyFingerprint = null;

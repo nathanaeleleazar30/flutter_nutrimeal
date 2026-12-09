@@ -176,6 +176,112 @@ class ApiService {
     return await _post(ApiConfig.candidateSubscriptionsUrls, data);
   }
 
+  Future<Map<String, dynamic>?> fetchSubscriptionDailySelections(
+    String subId, {
+    String? date,
+    String? authToken,
+  }) async {
+    if (subId.trim().isEmpty) return null;
+    for (final baseStr in ApiConfig.candidateSubscriptionsUrls) {
+      try {
+        final uri = Uri.parse(
+          '$baseStr/${Uri.encodeComponent(subId.trim())}/daily-selections',
+        ).replace(
+          queryParameters: (date != null && date.trim().isNotEmpty)
+              ? {'date': date.trim()}
+              : null,
+        );
+        final response = await http
+            .get(
+              uri,
+              headers: {
+                'Accept': 'application/json',
+                if (authToken != null && authToken.trim().isNotEmpty)
+                  'Authorization': 'Bearer ${authToken.trim()}',
+              },
+            )
+            .timeout(const Duration(seconds: 6));
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic> && decoded['success'] == true) {
+            return decoded['data'] is Map<String, dynamic>
+                ? decoded['data'] as Map<String, dynamic>
+                : decoded;
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<({bool success, String message})> selectSubscriptionMeal({
+    required String subId,
+    required String date,
+    required String batch,
+    required String mealId,
+    String? authToken,
+  }) async {
+    if (subId.trim().isEmpty) {
+      return (success: false, message: 'ID langganan tidak valid.');
+    }
+    final bodyJson = jsonEncode({
+      'date': date,
+      'delivery_batch': batch,
+      'meal_id': mealId,
+    });
+    for (final baseStr in ApiConfig.candidateSubscriptionsUrls) {
+      try {
+        final uri = Uri.parse(
+          '$baseStr/${Uri.encodeComponent(subId.trim())}/select-meal',
+        );
+        final response = await http
+            .post(
+              uri,
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                if (authToken != null && authToken.trim().isNotEmpty)
+                  'Authorization': 'Bearer ${authToken.trim()}',
+              },
+              body: bodyJson,
+            )
+            .timeout(const Duration(seconds: 6));
+
+        Map<String, dynamic>? decoded;
+        if (response.bodyBytes.isNotEmpty) {
+          final raw = jsonDecode(utf8.decode(response.bodyBytes));
+          if (raw is Map<String, dynamic>) decoded = raw;
+        }
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            decoded?['success'] == true) {
+          return (
+            success: true,
+            message:
+                decoded?['message']?.toString() ??
+                'Pilihan menu langganan berhasil disimpan!',
+          );
+        }
+        if (decoded != null &&
+            response.statusCode >= 400 &&
+            response.statusCode < 500) {
+          return (
+            success: false,
+            message:
+                decoded['message']?.toString() ??
+                'Batas waktu pemilihan menu untuk sesi ini sudah ditutup.',
+          );
+        }
+      } catch (_) {}
+    }
+    return (
+      success: false,
+      message: 'Endpoint pemilihan menu belum merespons. Tersimpan lokal.',
+    );
+  }
+
   // ===========================================================================
   // 3. ORDERS (Pesanan & Checkout)
   // ===========================================================================
@@ -353,9 +459,9 @@ class ApiService {
     {
       'id': 'faq-4',
       'category': 'Jadwal & Langganan',
-      'question': 'Bagaimana cara menjeda atau mengubah jadwal langganan?',
+      'question': 'Bagaimana cara kerja menu harian & ubah jadwal langganan?',
       'answer':
-          'Anda dapat menjeda atau mengubah alamat kirim langganan melalui menu Langganan Saya maksimal H-1 sebelum jadwal pengiriman dimulai.',
+          'Paket langganan otomatis mengirimkan menu sesuai jadwal harian (Makan Siang 12:00-13:00 WIB & Makan Malam 18:00-19:00 WIB). Jika di sesi yang sama terdapat beberapa pilihan menu, Anda dapat memilih menu sebelum batas checkout (11:00 WIB untuk Siang / 17:00 WIB untuk Malam). Jika tidak memilih, sistem otomatis mengirimkan menu Best Seller hari itu. Anda juga bisa menjeda langganan atau mengubah alamat melalui menu Langganan Saya.',
       'is_active': 1,
     },
   ];

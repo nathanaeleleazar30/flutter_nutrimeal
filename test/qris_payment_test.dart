@@ -786,5 +786,43 @@ void main() {
       expect(totalOrdersKey.orderCount, 19);
       expect(high.orderCount > totalOrdersKey.orderCount, isTrue);
     });
+
+    test('Calculates Rp2.000/km shipping fee from Fakultas Vokasi UB Dieng', () {
+      final controller = NutriMealMenuController();
+      controller.addToCart(_sampleMeal(id: 'meal-ship', price: 30000));
+      // Lokasi ~3 km dari Fakultas Vokasi UB Dieng (-7.9718, 112.5963)
+      controller.selectDeliveryAddress(
+        const DeliveryAddress(
+          id: 'addr-malang',
+          label: 'Kos',
+          recipientName: 'Hammad',
+          phoneNumber: '085736292760',
+          area: 'Malang',
+          fullAddress: 'Jl. Veteran Malang',
+          deliveryNote: '',
+          latitude: -7.9520,
+          longitude: 112.6130,
+        ),
+      );
+      final km = controller.deliveryDistanceKm!;
+      expect(km, greaterThan(2.0));
+      expect(km, lessThan(4.0));
+      expect(controller.shippingFee, (km * 2000).round());
+    });
+
+    test('Normalizes Indonesian phone numbers consistently for uniqueness', () {
+      expect(
+        AuthController.normalizePhoneNumber('+62 857-3629-2760'),
+        '085736292760',
+      );
+      expect(
+        AuthController.normalizePhoneNumber('6285736292760'),
+        '085736292760',
+      );
+      expect(
+        AuthController.normalizePhoneNumber('085736292760'),
+        '085736292760',
+      );
+    });
   });
 }

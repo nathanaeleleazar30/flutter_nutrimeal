@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../widgets/main_top_bar.dart';
@@ -31,7 +32,10 @@ class _JadwalScreenState extends State<JadwalScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final dayName = NutriMealMenuController.menuWeekDays[_selectedDayIndex];
-      context.read<NutriMealMenuController>().fetchMenusByDay(dayName);
+      final menu = context.read<NutriMealMenuController>();
+      final auth = context.read<AuthController>();
+      menu.fetchMenusByDay(dayName);
+      menu.refreshActiveSubscription(auth.customerId);
     });
   }
 
@@ -43,7 +47,12 @@ class _JadwalScreenState extends State<JadwalScreen> {
 
   Future<void> _handleRefresh() async {
     final dayName = NutriMealMenuController.menuWeekDays[_selectedDayIndex];
-    await context.read<NutriMealMenuController>().fetchMenusByDay(dayName);
+    final menu = context.read<NutriMealMenuController>();
+    final auth = context.read<AuthController>();
+    await Future.wait([
+      menu.fetchMenusByDay(dayName),
+      menu.refreshActiveSubscription(auth.customerId),
+    ]);
   }
 
   @override
@@ -66,6 +75,18 @@ class _JadwalScreenState extends State<JadwalScreen> {
     final dinnerMeals = dayMeals
         .where((m) => m.isDinnerDelivery || m.isBothSessionsDelivery)
         .toList();
+
+    MenuItem? bestSellerOf(List<MenuItem> list) {
+      if (list.length <= 1) return null;
+      var best = list.first;
+      for (final m in list.skip(1)) {
+        if (m.orderCount > best.orderCount) best = m;
+      }
+      return best;
+    }
+
+    final lunchBestSeller = bestSellerOf(lunchMeals);
+    final dinnerBestSeller = bestSellerOf(dinnerMeals);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -267,26 +288,42 @@ class _JadwalScreenState extends State<JadwalScreen> {
                         ),
                         children: [
                           if (lunchMeals.isNotEmpty) ...[
-                            _buildSessionHeader('Makan Siang', isLunch: true),
+                            _buildSessionHeader(
+                              'Makan Siang',
+                              isLunch: true,
+                              optionCount: lunchMeals.length,
+                              hasActiveSubscription:
+                                  menuController.hasActiveSubscription,
+                            ),
                             const SizedBox(height: 8),
                             ...lunchMeals.map(
                               (meal) => _buildMealCard(
                                 meal,
                                 sessionLabel: 'Makan Siang',
                                 isLunch: true,
+                                isBestSellerDefault:
+                                    lunchBestSeller?.id == meal.id,
                               ),
                             ),
                           ],
                           if (dinnerMeals.isNotEmpty) ...[
                             if (lunchMeals.isNotEmpty)
                               const SizedBox(height: 6),
-                            _buildSessionHeader('Makan Malam', isLunch: false),
+                            _buildSessionHeader(
+                              'Makan Malam',
+                              isLunch: false,
+                              optionCount: dinnerMeals.length,
+                              hasActiveSubscription:
+                                  menuController.hasActiveSubscription,
+                            ),
                             const SizedBox(height: 8),
                             ...dinnerMeals.map(
                               (meal) => _buildMealCard(
                                 meal,
                                 sessionLabel: 'Makan Malam',
                                 isLunch: false,
+                                isBestSellerDefault:
+                                    dinnerBestSeller?.id == meal.id,
                               ),
                             ),
                           ],
@@ -301,23 +338,59 @@ class _JadwalScreenState extends State<JadwalScreen> {
     );
   }
 
-  Widget _buildSessionHeader(String title, {required bool isLunch}) {
-    return Row(
+  Widget _buildSessionHeader(
+    String title, {
+    required bool isLunch,
+    int optionCount = 1,
+    bool hasActiveSubscription = false,
+  }) {
+    final cutoffHint = isLunch ? '11:00 WIB' : '17:00 WIB';
+    final showSubHint = hasActiveSubscription && optionCount > 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          isLunch ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-          size: 16,
-          color: isLunch ? const Color(0xFF059669) : const Color(0xFF4F46E5),
+        Row(
+          children: [
+            Icon(
+              isLunch ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+              size: 16,
+              color: isLunch ? const Color(0xFF059669) : const Color(0xFF4F46E5),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              title,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+            if (showSubHint) ...[
+              const Spacer(),
+              GestureDetector(
+                onTap: () => Navigator.pushNamed(context, '/langganan-saya'),
+                child: Text(
+                  'Atur di Langganan →',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F8A50),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
-        const SizedBox(width: 6),
-        Text(
-          title,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textDark,
+        if (showSubHint) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Tersedia $optionCount pilihan menu. Pelanggan langganan bisa memilih sebelum $cutoffHint atau otomatis dikirim Best Seller.',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11,
+              color: const Color(0xFF64748B),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -326,6 +399,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
     MenuItem meal, {
     required String sessionLabel,
     required bool isLunch,
+    bool isBestSellerDefault = false,
   }) {
     final displayTags = meal.tags.isNotEmpty
         ? meal.tags
@@ -379,44 +453,70 @@ class _JadwalScreenState extends State<JadwalScreen> {
                 Positioned(
                   top: 12,
                   left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isLunch
-                          ? const Color(0xFF059669)
-                          : const Color(0xFF4F46E5),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 6,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isLunch
-                              ? Icons.wb_sunny_rounded
-                              : Icons.nightlight_round,
-                          color: Colors.white,
-                          size: 13,
+                        decoration: BoxDecoration(
+                          color: isLunch
+                              ? const Color(0xFF059669)
+                              : const Color(0xFF4F46E5),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 6,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          sessionLabel,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isLunch
+                                  ? Icons.wb_sunny_rounded
+                                  : Icons.nightlight_round,
+                              color: Colors.white,
+                              size: 13,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              sessionLabel,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isBestSellerDefault) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Best Seller',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF92400E),
+                            ),
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ],

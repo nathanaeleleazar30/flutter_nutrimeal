@@ -188,6 +188,27 @@ class PreferencesService {
     return [];
   }
 
+  Future<List<String>> getNotifiedVoucherCodesForAccount(
+    String accountKey,
+  ) async {
+    final prefs = await _safePrefs;
+    return prefs.getStringList(
+          'notified_vouchers_${_accountSuffix(accountKey)}',
+        ) ??
+        [];
+  }
+
+  Future<void> saveNotifiedVoucherCodesForAccount(
+    String accountKey,
+    List<String> codes,
+  ) async {
+    final prefs = await _safePrefs;
+    await prefs.setStringList(
+      'notified_vouchers_${_accountSuffix(accountKey)}',
+      codes,
+    );
+  }
+
   Future<void> saveMealAvailabilityMap(
     Map<String, Map<String, dynamic>> availabilityById,
   ) async {
@@ -265,6 +286,37 @@ class PreferencesService {
           }
         }
         return result;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  // --- Pilihan Menu Harian Langganan (key: 'YYYY-MM-DD_Pagi/Siang' -> mealId) ---
+  Future<void> saveSubscriptionMealSelections(
+    String subKey,
+    Map<String, String> selections,
+  ) async {
+    final prefs = await _safePrefs;
+    final cleanKey = subKey.trim().isEmpty ? 'default' : subKey.trim();
+    await prefs.setString(
+      'sub_meal_selections_$cleanKey',
+      jsonEncode(selections),
+    );
+  }
+
+  Future<Map<String, String>> getSubscriptionMealSelections(
+    String subKey,
+  ) async {
+    final prefs = await _safePrefs;
+    final cleanKey = subKey.trim().isEmpty ? 'default' : subKey.trim();
+    final raw = prefs.getString('sub_meal_selections_$cleanKey');
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return decoded.map(
+          (k, v) => MapEntry(k.toString(), v.toString()),
+        );
       }
     } catch (_) {}
     return {};
