@@ -2,23 +2,41 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 
 class ApiConfig {
-  /// Google OAuth Client IDs resmi dari Google Cloud Console
-  static const String webClientId =
+  /// Default Client ID untuk fallback pengujian lokal
+  static const String _defaultWebClientId =
       '692683965471-fhlmrbkuf99b6mo2gh366vv18g50tpc2.apps.googleusercontent.com';
-  static const String androidClientId =
+  static const String _defaultAndroidClientId =
       '326249737628-2glmsskab2ds7pe1p4f76hff1sp45vh3.apps.googleusercontent.com';
+
+  /// Google OAuth Web Client ID (dapat dioverride via: --dart-define=GOOGLE_WEB_CLIENT_ID=...)
+  static const String webClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: _defaultWebClientId,
+  );
+
+  /// Google OAuth Android Client ID (dapat dioverride via: --dart-define=GOOGLE_ANDROID_CLIENT_ID=...)
+  static const String androidClientId = String.fromEnvironment(
+    'GOOGLE_ANDROID_CLIENT_ID',
+    defaultValue: _defaultAndroidClientId,
+  );
 
   /// IP Wi-Fi komputer host saat ini — sesuaikan dengan IP lokal laptop/PC
   /// Ganti ini dengan IP Wi-Fi laptop/PC Anda jika menggunakan HP fisik
-  static const String hostLanIp = '192.168.0.107';
+  static const String hostLanIp = '172.16.30.242';
 
-  /// URL Produksi Backend (bisa disetel via build flag: --dart-define=API_URL=https://api.domain.com)
+  /// URL Produksi Backend (disetel via build flag: --dart-define=API_URL=https://api.domain.com)
   static const String productionApiUrl = String.fromEnvironment('API_URL');
+
+  /// Menandakan apakah aplikasi dikompilasi atau dijalankan dalam mode produksi
+  static bool get isProduction => productionApiUrl.trim().isNotEmpty;
 
   /// Mendeteksi base URL backend secara dinamis
   static String get baseUrl {
-    if (productionApiUrl.isNotEmpty) {
-      return productionApiUrl.replaceAll(RegExp(r'/api/?$'), '');
+    if (isProduction) {
+      return productionApiUrl
+          .trim()
+          .replaceAll(RegExp(r'/api/?$'), '')
+          .replaceAll(RegExp(r'/$'), '');
     }
 
     if (kIsWeb) {
@@ -27,7 +45,7 @@ class ApiConfig {
 
     try {
       if (Platform.isAndroid) {
-        // Untuk perangkat mobile (HP fisik via Wi-Fi), gunakan IP LAN host
+        // Untuk perangkat mobile lokal (HP fisik via Wi-Fi), gunakan IP LAN host
         return 'http://$hostLanIp:5000';
       }
     } catch (_) {}
@@ -45,13 +63,13 @@ class ApiConfig {
   static String get aiPlannerUrl => '$baseUrl/api/ai-planner/generate';
 
   static List<String> _buildCandidates(String path) {
-    if (productionApiUrl.isNotEmpty) {
-      final cleanBase = productionApiUrl.replaceAll(RegExp(r'/api/?$'), '');
-      return [
-        '$cleanBase$path',
-        'http://$hostLanIp:5000$path',
-        'http://localhost:5000$path',
-      ];
+    if (isProduction) {
+      // Pada mode produksi cloud, HANYA gunakan URL produksi tanpa fallback ke IP LAN/localhost lokal
+      final cleanBase = productionApiUrl
+          .trim()
+          .replaceAll(RegExp(r'/api/?$'), '')
+          .replaceAll(RegExp(r'/$'), '');
+      return ['$cleanBase$path'];
     }
     if (kIsWeb) {
       return ['http://localhost:5000$path'];
