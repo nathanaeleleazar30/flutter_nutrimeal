@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/widgets/center_feedback_toast.dart';
 import '../../data/models/qris_payment.dart';
@@ -143,17 +144,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     );
   }
 
-  String _formatRupiah(int amount) {
-    final str = amount.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(str[i]);
-    }
-    return 'Rp$buffer';
-  }
+  String _formatRupiah(int amount) => formatRupiah(amount);
 
   @override
   Widget build(BuildContext context) {

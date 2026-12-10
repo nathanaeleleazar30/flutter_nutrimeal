@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../services/api_service.dart';
 import '../../services/notification_service.dart';
 
@@ -108,43 +109,16 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     }
   }
 
-  String _formatRupiah(dynamic rawValue) {
-    final numeric = rawValue is num
-        ? rawValue.round()
-        : (double.tryParse(rawValue?.toString() ?? '0')?.round() ?? 0);
-    final str = numeric.abs().toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      final reverseIdx = str.length - i;
-      buffer.write(str[i]);
-      if (reverseIdx > 1 && reverseIdx % 3 == 1) {
-        buffer.write('.');
-      }
-    }
-    return '${numeric < 0 ? '-' : ''}Rp ${buffer.toString()}';
-  }
+  String _formatRupiah(dynamic rawValue) =>
+      formatRupiah(rawValue, withSpace: true);
 
   String _formatDate(dynamic rawDate) {
     if (rawDate == null) return 'Baru saja';
     final dt = DateTime.tryParse(rawDate.toString())?.toLocal();
     if (dt == null) return rawDate.toString();
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year} • $hh:$mm WIB';
+    return '${dt.day} ${kShortMonthsId[dt.month - 1]} ${dt.year} • $hh:$mm WIB';
   }
 
   _OrderStatusStyle _statusStyle(Map<String, dynamic> order) {

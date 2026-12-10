@@ -1,10 +1,8 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
@@ -887,41 +885,19 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   }
 
   Future<void> _reverseGeocodePoint(LatLng point) async {
-    try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${point.latitude}&lon=${point.longitude}&zoom=18&addressdetails=1',
-      );
-      final response = await http
-          .get(
-            url,
-            headers: {'User-Agent': 'NutriMealApp/1.0 (flutter.nutrimeal)'},
-          )
-          .timeout(const Duration(seconds: 4));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final displayName = data['display_name']?.toString() ?? '';
-        final address = data['address'] as Map<String, dynamic>? ?? {};
-
-        final areaParts = [
-          address['suburb'] ?? address['village'] ?? address['city_district'],
-          address['city'] ?? address['town'] ?? address['county'],
-        ].where((e) => e != null && e.toString().isNotEmpty).toList();
-
-        final area = areaParts.isNotEmpty ? areaParts.join(', ') : '';
-
-        if (mounted) {
-          setState(() {
-            if (displayName.isNotEmpty) {
-              _coordinatesController.text = displayName;
-            }
-            if (area.isNotEmpty) {
-              _areaController.text = area;
-            }
-          });
-        }
+    final result = await ApiService.instance.reverseGeocode(
+      point.latitude,
+      point.longitude,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.displayName.isNotEmpty) {
+        _coordinatesController.text = result.displayName;
       }
-    } catch (_) {}
+      if (result.area.isNotEmpty) {
+        _areaController.text = result.area;
+      }
+    });
   }
 
   @override

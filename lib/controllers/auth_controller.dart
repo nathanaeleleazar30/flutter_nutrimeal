@@ -31,7 +31,6 @@ class AuthController extends ChangeNotifier {
   String? _currentUserName;
   String? _authToken;
   String? _customerId;
-  String? _backendMessage;
 
   // Form Validation Errors
   String? _namaError;
@@ -83,7 +82,6 @@ class AuthController extends ChangeNotifier {
   String? get customerName => _currentUserName;
   String? get authToken => _authToken;
   String? get customerId => _customerId;
-  String? get backendMessage => _backendMessage;
   String? get generalError => _generalError;
 
   // Profile Getters
@@ -95,8 +93,6 @@ class AuthController extends ChangeNotifier {
   int get customerAge => _customerAge;
   List<String> get customerAllergies => _customerAllergies;
   String get customerDietGoal => _customerDietGoal;
-  int get customerTargetCalories => _customerTargetCalories;
-  bool get customerTwoFactorAuth => _customerTwoFactorAuth;
   bool get isEmailVerified => _isEmailVerified;
 
   String? get namaError => _namaError;
@@ -319,7 +315,6 @@ class AuthController extends ChangeNotifier {
           customerData?['email'] ??
           email;
       _isLoggedIn = true;
-      _backendMessage = 'Login berhasil';
 
       if (customerData?['customer'] != null) {
         _applyCustomerData(customerData['customer']);
@@ -426,7 +421,6 @@ class AuthController extends ChangeNotifier {
       _currentUserName = null;
       _currentUserEmail = null;
       _isLoggedIn = false;
-      _backendMessage = 'Pendaftaran berhasil. Silakan masuk dengan akun Anda.';
 
       if (kDebugMode)
         print(
@@ -450,7 +444,6 @@ class AuthController extends ChangeNotifier {
   Future<bool> signInWithRealGoogle() async {
     _isLoading = true;
     _generalError = null;
-    _backendMessage = null;
     notifyListeners();
 
     try {
@@ -528,7 +521,6 @@ class AuthController extends ChangeNotifier {
         email: _currentUserEmail ?? googleUser.email,
         photoUrl: _customerAvatarUrl ?? googleUser.photoUrl,
       );
-      _backendMessage = 'Tersambung via Akun Google Resmi';
 
       if (kDebugMode) {
         print('[NutriMeal Auth] ✅ Google Sign-In berhasil: $_currentUserEmail');
@@ -955,57 +947,38 @@ class AuthController extends ChangeNotifier {
       return (success: false, message: 'Alamat email tidak valid.');
     }
 
-    for (final urlStr in ApiConfig.candidateSendVerificationUrls) {
-      try {
-        final response = await http
-            .post(
-              Uri.parse(urlStr),
-              headers: {
-                'Content-Type': 'application/json',
-                if (_authToken != null && _authToken!.isNotEmpty)
-                  'Authorization': 'Bearer $_authToken',
-              },
-              body: jsonEncode({
-                'email': targetEmail,
-                if (_customerId != null && _customerId!.isNotEmpty)
-                  'customer_id': _customerId,
-              }),
-            )
-            .timeout(const Duration(seconds: 8));
-
-        Map<String, dynamic> data = {};
-        if (response.body.isNotEmpty) {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) data = decoded;
-        }
-
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            data['success'] == true) {
-          return (
-            success: true,
-            message:
-                data['message']?.toString() ??
-                'Kode verifikasi dikirim ke $targetEmail.',
-          );
-        } else {
-          final msg =
-              data['message']?.toString() ??
-              'Gagal mengirim kode verifikasi (${response.statusCode}).';
-          if (response.statusCode >= 400 && response.statusCode < 500) {
-            return (success: false, message: msg);
-          }
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[NutriMeal Auth] sendEmailVerification err: $e');
-        }
-      }
+    final res = await _postJsonWithFallback(
+      candidateUrls: ApiConfig.candidateSendVerificationUrls,
+      payload: {
+        'email': targetEmail,
+        if (_customerId != null && _customerId!.isNotEmpty)
+          'customer_id': _customerId,
+      },
+      includeAuth: true,
+      timeout: const Duration(seconds: 8),
+      tag: 'sendEmailVerification',
+    );
+    if (res == null) {
+      return (
+        success: false,
+        message: 'Tidak dapat terhubung ke server untuk mengirim kode OTP.',
+      );
     }
-
+    if (res.statusCode >= 200 &&
+        res.statusCode < 300 &&
+        res.data['success'] == true) {
+      return (
+        success: true,
+        message:
+            res.data['message']?.toString() ??
+            'Kode verifikasi dikirim ke $targetEmail.',
+      );
+    }
     return (
       success: false,
-      message: 'Tidak dapat terhubung ke server untuk mengirim kode OTP.',
+      message:
+          res.data['message']?.toString() ??
+          'Gagal mengirim kode verifikasi (${res.statusCode}).',
     );
   }
 
@@ -1022,62 +995,43 @@ class AuthController extends ChangeNotifier {
       );
     }
 
-    for (final urlStr in ApiConfig.candidateVerifyEmailUrls) {
-      try {
-        final response = await http
-            .post(
-              Uri.parse(urlStr),
-              headers: {
-                'Content-Type': 'application/json',
-                if (_authToken != null && _authToken!.isNotEmpty)
-                  'Authorization': 'Bearer $_authToken',
-              },
-              body: jsonEncode({
-                'email': targetEmail,
-                'otp': cleanOtp,
-                if (_customerId != null && _customerId!.isNotEmpty)
-                  'customer_id': _customerId,
-              }),
-            )
-            .timeout(const Duration(seconds: 8));
-
-        Map<String, dynamic> data = {};
-        if (response.body.isNotEmpty) {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) data = decoded;
-        }
-
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            data['success'] == true) {
-          if (data['data'] is Map) {
-            _applyCustomerData(data['data']);
-          }
-          _isEmailVerified = true;
-          notifyListeners();
-          return (
-            success: true,
-            message:
-                data['message']?.toString() ?? 'Email berhasil diverifikasi!',
-          );
-        } else {
-          final msg =
-              data['message']?.toString() ??
-              'Kode verifikasi salah atau sudah kedaluwarsa.';
-          if (response.statusCode >= 400 && response.statusCode < 500) {
-            return (success: false, message: msg);
-          }
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[NutriMeal Auth] verifyEmailOtp err: $e');
-        }
-      }
+    final res = await _postJsonWithFallback(
+      candidateUrls: ApiConfig.candidateVerifyEmailUrls,
+      payload: {
+        'email': targetEmail,
+        'otp': cleanOtp,
+        if (_customerId != null && _customerId!.isNotEmpty)
+          'customer_id': _customerId,
+      },
+      includeAuth: true,
+      timeout: const Duration(seconds: 8),
+      tag: 'verifyEmailOtp',
+    );
+    if (res == null) {
+      return (
+        success: false,
+        message: 'Tidak dapat terhubung ke server untuk memverifikasi OTP.',
+      );
     }
-
+    if (res.statusCode >= 200 &&
+        res.statusCode < 300 &&
+        res.data['success'] == true) {
+      if (res.data['data'] is Map) {
+        _applyCustomerData(res.data['data']);
+      }
+      _isEmailVerified = true;
+      notifyListeners();
+      return (
+        success: true,
+        message:
+            res.data['message']?.toString() ?? 'Email berhasil diverifikasi!',
+      );
+    }
     return (
       success: false,
-      message: 'Tidak dapat terhubung ke server untuk memverifikasi OTP.',
+      message:
+          res.data['message']?.toString() ??
+          'Kode verifikasi salah atau sudah kedaluwarsa.',
     );
   }
 
@@ -1097,57 +1051,32 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      };
-      final body = jsonEncode({'email': trimmedEmail});
-
-      for (final urlStr in ApiConfig.candidateForgotPasswordSendOtpUrls) {
-        try {
-          final response = await http
-              .post(Uri.parse(urlStr), headers: headers, body: body)
-              .timeout(const Duration(seconds: 10));
-
-          Map<String, dynamic>? data;
-          if (response.bodyBytes.isNotEmpty) {
-            final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-            if (decoded is Map<String, dynamic>) {
-              data = decoded;
-            }
-          }
-
-          if (response.statusCode >= 200 &&
-              response.statusCode < 300 &&
-              data?['success'] == true) {
-            return (
-              success: true,
-              message:
-                  data?['message']?.toString() ??
-                  'Kode OTP reset kata sandi telah dikirim ke email Anda.',
-            );
-          }
-
-          if (data != null &&
-              response.statusCode >= 400 &&
-              response.statusCode < 500) {
-            final msg =
-                data['message']?.toString() ??
-                'Email tidak terdaftar atau gagal mengirim OTP.';
-            _generalError = msg;
-            return (success: false, message: msg);
-          }
-        } catch (e) {
-          if (kDebugMode) {
-            debugPrint('[NutriMeal Auth] sendForgotPasswordOtp err on $urlStr: $e');
-          }
-        }
+      final res = await _postJsonWithFallback(
+        candidateUrls: ApiConfig.candidateForgotPasswordSendOtpUrls,
+        payload: {'email': trimmedEmail},
+        tag: 'sendForgotPasswordOtp',
+      );
+      if (res == null) {
+        const fallbackMsg =
+            'Tidak dapat terhubung ke server untuk mengirim kode OTP reset kata sandi.';
+        _generalError = fallbackMsg;
+        return (success: false, message: fallbackMsg);
       }
-
-      const fallbackMsg =
-          'Tidak dapat terhubung ke server untuk mengirim kode OTP reset kata sandi.';
-      _generalError = fallbackMsg;
-      return (success: false, message: fallbackMsg);
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          res.data['success'] == true) {
+        return (
+          success: true,
+          message:
+              res.data['message']?.toString() ??
+              'Kode OTP reset kata sandi telah dikirim ke email Anda.',
+        );
+      }
+      final msg =
+          res.data['message']?.toString() ??
+          'Email tidak terdaftar atau gagal mengirim OTP.';
+      _generalError = msg;
+      return (success: false, message: msg);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -1166,61 +1095,37 @@ class AuthController extends ChangeNotifier {
       );
     }
 
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-    final body = jsonEncode({'email': trimmedEmail, 'otp': trimmedOtp});
-
-    for (final urlStr in ApiConfig.candidateForgotPasswordVerifyOtpUrls) {
-      try {
-        final response = await http
-            .post(Uri.parse(urlStr), headers: headers, body: body)
-            .timeout(const Duration(seconds: 10));
-
-        Map<String, dynamic>? data;
-        if (response.bodyBytes.isNotEmpty) {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          if (decoded is Map<String, dynamic>) {
-            data = decoded;
-          }
-        }
-
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            data?['success'] == true) {
-          final d = data?['data'];
-          final token =
-              data?['reset_token']?.toString() ??
-              (d is Map ? d['reset_token']?.toString() : null);
-          return (
-            success: true,
-            message: data?['message']?.toString() ?? 'Kode OTP valid!',
-            resetToken: token,
-          );
-        }
-
-        if (data != null &&
-            response.statusCode >= 400 &&
-            response.statusCode < 500) {
-          return (
-            success: false,
-            message:
-                data['message']?.toString() ??
-                'Kode OTP salah atau sudah kedaluwarsa.',
-            resetToken: null,
-          );
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[NutriMeal Auth] verifyForgotPasswordOtp err on $urlStr: $e');
-        }
-      }
+    final res = await _postJsonWithFallback(
+      candidateUrls: ApiConfig.candidateForgotPasswordVerifyOtpUrls,
+      payload: {'email': trimmedEmail, 'otp': trimmedOtp},
+      tag: 'verifyForgotPasswordOtp',
+    );
+    if (res == null) {
+      return (
+        success: false,
+        message:
+            'Tidak dapat terhubung ke server untuk memverifikasi kode OTP.',
+        resetToken: null,
+      );
     }
-
+    if (res.statusCode >= 200 &&
+        res.statusCode < 300 &&
+        res.data['success'] == true) {
+      final d = res.data['data'];
+      final token =
+          res.data['reset_token']?.toString() ??
+          (d is Map ? d['reset_token']?.toString() : null);
+      return (
+        success: true,
+        message: res.data['message']?.toString() ?? 'Kode OTP valid!',
+        resetToken: token,
+      );
+    }
     return (
       success: false,
-      message: 'Tidak dapat terhubung ke server untuk memverifikasi kode OTP.',
+      message:
+          res.data['message']?.toString() ??
+          'Kode OTP salah atau sudah kedaluwarsa.',
       resetToken: null,
     );
   }
@@ -1245,69 +1150,82 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      };
-      final payload = <String, dynamic>{
-        'email': trimmedEmail,
-        'otp': trimmedOtp,
-        'new_password': newPassword,
-        if (resetToken != null && resetToken.trim().isNotEmpty)
-          'reset_token': resetToken.trim(),
-      };
-      final body = jsonEncode(payload);
-
-      for (final urlStr in ApiConfig.candidateResetPasswordUrls) {
-        try {
-          final response = await http
-              .post(Uri.parse(urlStr), headers: headers, body: body)
-              .timeout(const Duration(seconds: 10));
-
-          Map<String, dynamic>? data;
-          if (response.bodyBytes.isNotEmpty) {
-            final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-            if (decoded is Map<String, dynamic>) {
-              data = decoded;
-            }
-          }
-
-          if (response.statusCode >= 200 &&
-              response.statusCode < 300 &&
-              data?['success'] == true) {
-            return (
-              success: true,
-              message:
-                  data?['message']?.toString() ??
-                  'Kata sandi berhasil diperbarui! Silakan login kembali.',
-            );
-          }
-
-          if (data != null &&
-              response.statusCode >= 400 &&
-              response.statusCode < 500) {
-            return (
-              success: false,
-              message:
-                  data['message']?.toString() ??
-                  'Gagal mereset kata sandi. Kode OTP mungkin sudah kedaluwarsa.',
-            );
-          }
-        } catch (e) {
-          if (kDebugMode) {
-            debugPrint('[NutriMeal Auth] resetPasswordWithOtp err on $urlStr: $e');
-          }
-        }
+      final res = await _postJsonWithFallback(
+        candidateUrls: ApiConfig.candidateResetPasswordUrls,
+        payload: {
+          'email': trimmedEmail,
+          'otp': trimmedOtp,
+          'new_password': newPassword,
+          if (resetToken != null && resetToken.trim().isNotEmpty)
+            'reset_token': resetToken.trim(),
+        },
+        tag: 'resetPasswordWithOtp',
+      );
+      if (res == null) {
+        return (
+          success: false,
+          message: 'Tidak dapat terhubung ke server untuk mereset kata sandi.',
+        );
       }
-
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          res.data['success'] == true) {
+        return (
+          success: true,
+          message:
+              res.data['message']?.toString() ??
+              'Kata sandi berhasil diperbarui! Silakan login kembali.',
+        );
+      }
       return (
         success: false,
-        message: 'Tidak dapat terhubung ke server untuk mereset kata sandi.',
+        message:
+            res.data['message']?.toString() ??
+            'Gagal mereset kata sandi. Kode OTP mungkin sudah kedaluwarsa.',
       );
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<({int statusCode, Map<String, dynamic> data})?>
+  _postJsonWithFallback({
+    required List<String> candidateUrls,
+    required Map<String, dynamic> payload,
+    bool includeAuth = false,
+    Duration timeout = const Duration(seconds: 10),
+    String tag = 'request',
+  }) async {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (includeAuth && _authToken != null && _authToken!.isNotEmpty)
+        'Authorization': 'Bearer $_authToken',
+    };
+    final body = jsonEncode(payload);
+
+    for (final urlStr in candidateUrls) {
+      try {
+        final response = await http
+            .post(Uri.parse(urlStr), headers: headers, body: body)
+            .timeout(timeout);
+        Map<String, dynamic> data = {};
+        if (response.bodyBytes.isNotEmpty) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic>) data = decoded;
+        }
+        if ((response.statusCode >= 200 && response.statusCode < 300) ||
+            (response.statusCode >= 400 && response.statusCode < 500)) {
+          return (statusCode: response.statusCode, data: data);
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[NutriMeal Auth] $tag err on $urlStr: $e');
+        }
+      }
+    }
+    return null;
   }
 
   Future<Map<String, dynamic>> changeCustomerPassword({
@@ -1441,7 +1359,6 @@ class AuthController extends ChangeNotifier {
     _authToken = null;
     _customerId = null;
     _selectedGoogleAccount = null;
-    _backendMessage = null;
     _resetCustomerProfile(); // Bersihkan foto dan data profil akun saat keluar
     _googleSignIn.signOut().catchError((_) => null);
     // Requirement 3: Hapus semua data sensitif dari SecureStorage & idempotency checkout saat logout

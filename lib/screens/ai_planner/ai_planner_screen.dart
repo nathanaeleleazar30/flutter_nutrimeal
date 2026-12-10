@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/models/ai_planner_models.dart';
 import '../../services/ai_planner_service.dart';
 import '../../core/widgets/center_feedback_toast.dart';
@@ -18,17 +19,7 @@ class AiPlannerScreen extends StatefulWidget {
 }
 
 class _AiPlannerScreenState extends State<AiPlannerScreen> {
-  String _formatRupiah(int amount) {
-    final str = amount.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(str[i]);
-    }
-    return 'Rp$buffer';
-  }
+  String _formatRupiah(int amount) => formatRupiah(amount);
 
   // Form state
   final TextEditingController _budgetController = TextEditingController(

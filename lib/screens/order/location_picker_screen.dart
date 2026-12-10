@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/center_feedback_toast.dart';
+import '../../services/api_service.dart';
 
 class LocationPinResult {
   final LatLng point;
@@ -168,60 +169,32 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   // ---------------------------------------------------------------------------
   Future<void> _reverseGeocode(LatLng point) async {
     setState(() => _isReverseGeocoding = true);
-    try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${point.latitude}&lon=${point.longitude}&zoom=18&addressdetails=1',
-      );
+    final result = await ApiService.instance.reverseGeocode(
+      point.latitude,
+      point.longitude,
+    );
+    if (!mounted) return;
 
-      final response = await http
-          .get(
-            url,
-            headers: {'User-Agent': 'NutriMealApp/1.0 (flutter.nutrimeal)'},
-          )
-          .timeout(const Duration(seconds: 4));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final displayName = data['display_name']?.toString() ?? '';
-        final address = data['address'] as Map<String, dynamic>? ?? {};
-
-        final road =
-            address['road']?.toString() ??
-            address['suburb']?.toString() ??
-            address['village']?.toString() ??
-            'Titik Terpilih';
-
-        final areaParts = [
-          address['suburb'] ?? address['village'] ?? address['city_district'],
-          address['city'] ?? address['town'] ?? address['county'],
-        ].where((e) => e != null && e.toString().isNotEmpty).toList();
-
-        final area = areaParts.isNotEmpty
-            ? areaParts.join(', ')
-            : 'Malang, Jawa Timur';
-
-        if (mounted) {
-          setState(() {
-            _detectedAddress = displayName.isNotEmpty
-                ? displayName
-                : 'Alamat terdeteksi di koordinat ini';
-            _detectedRoad = road;
-            _detectedArea = area;
-            _isReverseGeocoding = false;
-          });
-        }
-        return;
-      }
-    } catch (_) {}
-
-    if (mounted) {
+    if (result != null) {
       setState(() {
-        _detectedAddress =
-            'Koordinat: ${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
-        _detectedRoad = 'Titik Terpilih';
+        _detectedAddress = result.displayName.isNotEmpty
+            ? result.displayName
+            : 'Alamat terdeteksi di koordinat ini';
+        _detectedRoad = result.road;
+        _detectedArea = result.area.isNotEmpty
+            ? result.area
+            : 'Malang, Jawa Timur';
         _isReverseGeocoding = false;
       });
+      return;
     }
+
+    setState(() {
+      _detectedAddress =
+          'Koordinat: ${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+      _detectedRoad = 'Titik Terpilih';
+      _isReverseGeocoding = false;
+    });
   }
 
   // ---------------------------------------------------------------------------

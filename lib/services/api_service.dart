@@ -5,48 +5,45 @@ import '../core/constants/api_config.dart';
 import '../data/models/checkout_slot.dart';
 import 'notification_service.dart';
 
-class ApiException implements Exception {
-  final int? statusCode;
-  final String? errorCode;
-  final String message;
-
-  const ApiException({
-    this.statusCode,
-    this.errorCode,
-    required this.message,
-  });
-
-  bool get isCheckoutWindowClosed => errorCode == 'CHECKOUT_WINDOW_CLOSED';
-
-  @override
-  String toString() => message;
-}
-
 class ApiService {
   ApiService._();
   static final ApiService instance = ApiService._();
 
+  Map<String, String> _buildHeaders({String? authToken, bool isJson = false}) {
+    return {
+      if (isJson) 'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (authToken != null && authToken.trim().isNotEmpty)
+        'Authorization': 'Bearer ${authToken.trim()}',
+    };
+  }
+
   // Helper GET dengan fallback candidate URLs
   Future<Map<String, dynamic>?> _get(
     List<String> candidateUrls, {
+    String subPath = '',
     Map<String, String>? queryParams,
+    String? authToken,
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    final headers = _buildHeaders(authToken: authToken);
     for (final baseStr in candidateUrls) {
       try {
-        final uri = Uri.parse(baseStr).replace(
+        final uri = Uri.parse('$baseStr$subPath').replace(
           queryParameters: queryParams?.isNotEmpty == true ? queryParams : null,
         );
-        final response = await http.get(uri).timeout(timeout);
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final data = jsonDecode(response.body);
+        final response = await http.get(uri, headers: headers).timeout(timeout);
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
           if (data is Map<String, dynamic>) {
             return data;
           }
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('[ApiService] GET error on $baseStr: $e');
+          debugPrint('[ApiService] GET error on $baseStr$subPath: $e');
         }
       }
     }
@@ -58,29 +55,29 @@ class ApiService {
     List<String> candidateUrls,
     Map<String, dynamic> body, {
     String subPath = '',
+    String? authToken,
     Duration timeout = const Duration(seconds: 8),
   }) async {
     final bodyJson = jsonEncode(body);
+    final headers = _buildHeaders(authToken: authToken, isJson: true);
     for (final baseStr in candidateUrls) {
       try {
         final url = Uri.parse('$baseStr$subPath');
         final response = await http
-            .post(
-              url,
-              headers: {'Content-Type': 'application/json'},
-              body: bodyJson,
-            )
+            .post(url, headers: headers, body: bodyJson)
             .timeout(timeout);
 
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final data = jsonDecode(response.body);
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
           if (data is Map<String, dynamic>) {
             return data;
           }
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('[ApiService] POST error on $baseStr: $e');
+          debugPrint('[ApiService] POST error on $baseStr$subPath: $e');
         }
       }
     }
@@ -92,33 +89,59 @@ class ApiService {
     List<String> candidateUrls,
     String subPath,
     Map<String, dynamic> body, {
+    String? authToken,
     Duration timeout = const Duration(seconds: 8),
   }) async {
     final bodyJson = jsonEncode(body);
+    final headers = _buildHeaders(authToken: authToken, isJson: true);
     for (final baseStr in candidateUrls) {
       try {
         final url = Uri.parse('$baseStr$subPath');
         final response = await http
-            .patch(
-              url,
-              headers: {'Content-Type': 'application/json'},
-              body: bodyJson,
-            )
+            .patch(url, headers: headers, body: bodyJson)
             .timeout(timeout);
 
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final data = jsonDecode(response.body);
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
           if (data is Map<String, dynamic>) {
             return data;
           }
         }
       } catch (e) {
         if (kDebugMode) {
-          debugPrint('[ApiService] PATCH error on $baseStr: $e');
+          debugPrint('[ApiService] PATCH error on $baseStr$subPath: $e');
         }
       }
     }
     return null;
+  }
+
+  // Helper DELETE dengan fallback candidate URLs
+  Future<bool> _delete(
+    List<String> candidateUrls,
+    String subPath, {
+    String? authToken,
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    final headers = _buildHeaders(authToken: authToken);
+    for (final baseStr in candidateUrls) {
+      try {
+        final uri = Uri.parse('$baseStr$subPath');
+        final response = await http
+            .delete(uri, headers: headers)
+            .timeout(timeout);
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return true;
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[ApiService] DELETE error on $baseStr$subPath: $e');
+        }
+      }
+    }
+    return false;
   }
 
   // ===========================================================================
@@ -170,48 +193,25 @@ class ApiService {
     return res != null && res['success'] == true;
   }
 
-  Future<Map<String, dynamic>?> createSubscription(
-    Map<String, dynamic> data,
-  ) async {
-    return await _post(ApiConfig.candidateSubscriptionsUrls, data);
-  }
-
   Future<Map<String, dynamic>?> fetchSubscriptionDailySelections(
     String subId, {
     String? date,
     String? authToken,
   }) async {
     if (subId.trim().isEmpty) return null;
-    for (final baseStr in ApiConfig.candidateSubscriptionsUrls) {
-      try {
-        final uri = Uri.parse(
-          '$baseStr/${Uri.encodeComponent(subId.trim())}/daily-selections',
-        ).replace(
-          queryParameters: (date != null && date.trim().isNotEmpty)
-              ? {'date': date.trim()}
-              : null,
-        );
-        final response = await http
-            .get(
-              uri,
-              headers: {
-                'Accept': 'application/json',
-                if (authToken != null && authToken.trim().isNotEmpty)
-                  'Authorization': 'Bearer ${authToken.trim()}',
-              },
-            )
-            .timeout(const Duration(seconds: 6));
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            response.bodyBytes.isNotEmpty) {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          if (decoded is Map<String, dynamic> && decoded['success'] == true) {
-            return decoded['data'] is Map<String, dynamic>
-                ? decoded['data'] as Map<String, dynamic>
-                : decoded;
-          }
-        }
-      } catch (_) {}
+    final decoded = await _get(
+      ApiConfig.candidateSubscriptionsUrls,
+      subPath: '/${Uri.encodeComponent(subId.trim())}/daily-selections',
+      queryParams: (date != null && date.trim().isNotEmpty)
+          ? {'date': date.trim()}
+          : null,
+      authToken: authToken,
+      timeout: const Duration(seconds: 6),
+    );
+    if (decoded != null && decoded['success'] == true) {
+      return decoded['data'] is Map<String, dynamic>
+          ? decoded['data'] as Map<String, dynamic>
+          : decoded;
     }
     return null;
   }
@@ -291,39 +291,17 @@ class ApiService {
   }) async {
     final cleanId = customerId.trim();
     if (cleanId.isEmpty) return [];
-    for (final baseStr in ApiConfig.candidateCustomerUrls) {
-      try {
-        final uri = Uri.parse(
-          '$baseStr/${Uri.encodeComponent(cleanId)}/addresses',
-        );
-        final response = await http
-            .get(
-              uri,
-              headers: {
-                'Accept': 'application/json',
-                if (authToken != null && authToken.trim().isNotEmpty)
-                  'Authorization': 'Bearer ${authToken.trim()}',
-              },
-            )
-            .timeout(const Duration(seconds: 6));
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            response.bodyBytes.isNotEmpty) {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          if (decoded is Map<String, dynamic> && decoded['data'] is List) {
-            return (decoded['data'] as List)
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList();
-          }
-          if (decoded is List) {
-            return decoded
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList();
-          }
-        }
-      } catch (_) {}
+    final decoded = await _get(
+      ApiConfig.candidateCustomerUrls,
+      subPath: '/${Uri.encodeComponent(cleanId)}/addresses',
+      authToken: authToken,
+      timeout: const Duration(seconds: 6),
+    );
+    if (decoded != null && decoded['data'] is List) {
+      return (decoded['data'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     }
     return [];
   }
@@ -335,36 +313,18 @@ class ApiService {
   }) async {
     final cleanId = customerId.trim();
     if (cleanId.isEmpty) return null;
-    final bodyJson = jsonEncode(addressPayload);
-    for (final baseStr in ApiConfig.candidateCustomerUrls) {
-      try {
-        final uri = Uri.parse(
-          '$baseStr/${Uri.encodeComponent(cleanId)}/addresses',
-        );
-        final response = await http
-            .post(
-              uri,
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                if (authToken != null && authToken.trim().isNotEmpty)
-                  'Authorization': 'Bearer ${authToken.trim()}',
-              },
-              body: bodyJson,
-            )
-            .timeout(const Duration(seconds: 6));
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            response.bodyBytes.isNotEmpty) {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          if (decoded is Map<String, dynamic>) {
-            if (decoded['data'] is Map) {
-              return Map<String, dynamic>.from(decoded['data'] as Map);
-            }
-            return decoded;
-          }
-        }
-      } catch (_) {}
+    final decoded = await _post(
+      ApiConfig.candidateCustomerUrls,
+      addressPayload,
+      subPath: '/${Uri.encodeComponent(cleanId)}/addresses',
+      authToken: authToken,
+      timeout: const Duration(seconds: 6),
+    );
+    if (decoded != null) {
+      if (decoded['data'] is Map) {
+        return Map<String, dynamic>.from(decoded['data'] as Map);
+      }
+      return decoded;
     }
     return null;
   }
@@ -377,27 +337,49 @@ class ApiService {
     final cleanCustId = customerId.trim();
     final cleanAddrId = addressId.trim();
     if (cleanCustId.isEmpty || cleanAddrId.isEmpty) return false;
-    for (final baseStr in ApiConfig.candidateCustomerUrls) {
-      try {
-        final uri = Uri.parse(
-          '$baseStr/${Uri.encodeComponent(cleanCustId)}/addresses/${Uri.encodeComponent(cleanAddrId)}',
-        );
-        final response = await http
-            .delete(
-              uri,
-              headers: {
-                'Accept': 'application/json',
-                if (authToken != null && authToken.trim().isNotEmpty)
-                  'Authorization': 'Bearer ${authToken.trim()}',
-              },
-            )
-            .timeout(const Duration(seconds: 6));
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          return true;
+    return _delete(
+      ApiConfig.candidateCustomerUrls,
+      '/${Uri.encodeComponent(cleanCustId)}/addresses/${Uri.encodeComponent(cleanAddrId)}',
+      authToken: authToken,
+      timeout: const Duration(seconds: 6),
+    );
+  }
+
+  Future<({String displayName, String road, String area})?> reverseGeocode(
+    double latitude,
+    double longitude,
+  ) async {
+    try {
+      final url = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse?format=json&lat=$latitude&lon=$longitude&zoom=18&addressdetails=1',
+      );
+      final response = await http
+          .get(
+            url,
+            headers: {'User-Agent': 'NutriMealApp/1.0 (flutter.nutrimeal)'},
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+        if (data is Map<String, dynamic>) {
+          final displayName = data['display_name']?.toString() ?? '';
+          final address = data['address'] as Map<String, dynamic>? ?? {};
+          final road =
+              address['road']?.toString() ??
+              address['suburb']?.toString() ??
+              address['village']?.toString() ??
+              'Titik Terpilih';
+          final areaParts = [
+            address['suburb'] ?? address['village'] ?? address['city_district'],
+            address['city'] ?? address['town'] ?? address['county'],
+          ].where((e) => e != null && e.toString().isNotEmpty).toList();
+          final area = areaParts.isNotEmpty ? areaParts.join(', ') : '';
+          return (displayName: displayName, road: road, area: area);
         }
-      } catch (_) {}
-    }
-    return false;
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<({double latitude, double longitude})?> geocodeAddressText(
@@ -436,96 +418,15 @@ class ApiService {
   // 3. ORDERS (Pesanan & Checkout)
   // ===========================================================================
   Future<CheckoutSlotsResponse> fetchCheckoutSlots({String? authToken}) async {
-    for (final baseStr in ApiConfig.candidateCheckoutSlotsUrls) {
-      try {
-        final uri = Uri.parse(baseStr);
-        final headers = <String, String>{
-          'Accept': 'application/json',
-          if (authToken != null && authToken.trim().isNotEmpty)
-            'Authorization': 'Bearer ${authToken.trim()}',
-        };
-        final response = await http
-            .get(uri, headers: headers)
-            .timeout(const Duration(seconds: 5));
-        if (response.statusCode >= 200 &&
-            response.statusCode < 300 &&
-            response.bodyBytes.isNotEmpty) {
-          final data = jsonDecode(utf8.decode(response.bodyBytes));
-          if (data is Map<String, dynamic>) {
-            return CheckoutSlotsResponse.parse(data);
-          }
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[ApiService] fetchCheckoutSlots error on $baseStr: $e');
-        }
-      }
+    final data = await _get(
+      ApiConfig.candidateCheckoutSlotsUrls,
+      authToken: authToken,
+      timeout: const Duration(seconds: 5),
+    );
+    if (data != null) {
+      return CheckoutSlotsResponse.parse(data);
     }
     return CheckoutSlotsResponse.fallbackFromWibNow(fromBackend: false);
-  }
-
-  Future<Map<String, dynamic>?> createOrder(
-    Map<String, dynamic> orderData, {
-    String? authToken,
-  }) async {
-    final payload = Map<String, dynamic>.from(orderData);
-    final batch = CheckoutSlot.normalizeBatch(
-      payload['delivery_batch']?.toString(),
-    );
-    payload['delivery_batch'] ??= batch;
-    payload['delivery_schedule'] ??=
-        batch == 'Sore/Malam' ? '18:00 - 19:00 WIB' : '12:00 - 13:00 WIB';
-
-    final bodyJson = jsonEncode(payload);
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      if (authToken != null && authToken.trim().isNotEmpty)
-        'Authorization': 'Bearer ${authToken.trim()}',
-    };
-
-    for (final baseStr in ApiConfig.candidateOrdersUrls) {
-      try {
-        final url = Uri.parse(baseStr);
-        final response = await http
-            .post(url, headers: headers, body: bodyJson)
-            .timeout(const Duration(seconds: 8));
-
-        Map<String, dynamic>? decoded;
-        if (response.bodyBytes.isNotEmpty) {
-          final raw = jsonDecode(utf8.decode(response.bodyBytes));
-          if (raw is Map<String, dynamic>) {
-            decoded = raw;
-          }
-        }
-
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          return decoded;
-        }
-
-        if (decoded != null) {
-          final errCode = decoded['code']?.toString();
-          final errMessage = decoded['message']?.toString();
-          if (errCode != null ||
-              (errMessage != null && errMessage.trim().isNotEmpty)) {
-            throw ApiException(
-              statusCode: response.statusCode,
-              errorCode: errCode,
-              message: (errMessage != null && errMessage.trim().isNotEmpty)
-                  ? errMessage
-                  : 'Gagal membuat pesanan (${response.statusCode}).',
-            );
-          }
-        }
-      } on ApiException {
-        rethrow;
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[ApiService] createOrder error on $baseStr: $e');
-        }
-      }
-    }
-    return null;
   }
 
   Future<List<Map<String, dynamic>>> fetchOrders({
@@ -559,21 +460,13 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>?> getVoucherByCode(String code) async {
-    for (final baseStr in ApiConfig.candidateVouchersUrls) {
-      try {
-        final url = Uri.parse(
-          '$baseStr/code/${Uri.encodeComponent(code.trim())}',
-        );
-        final response = await http
-            .get(url)
-            .timeout(const Duration(seconds: 4));
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          if (data is Map<String, dynamic> && data['data'] != null) {
-            return data['data'] as Map<String, dynamic>;
-          }
-        }
-      } catch (_) {}
+    final data = await _get(
+      ApiConfig.candidateVouchersUrls,
+      subPath: '/code/${Uri.encodeComponent(code.trim())}',
+      timeout: const Duration(seconds: 4),
+    );
+    if (data != null && data['data'] is Map<String, dynamic>) {
+      return data['data'] as Map<String, dynamic>;
     }
     return null;
   }
