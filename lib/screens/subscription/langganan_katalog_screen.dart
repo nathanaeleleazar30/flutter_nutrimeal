@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../services/api_service.dart';
 import '../checkout_screen.dart';
 
@@ -115,17 +116,7 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
     }
   }
 
-  String _formatRupiah(int amount) {
-    final str = amount.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(str[i]);
-    }
-    return 'Rp$buffer';
-  }
+  String _formatRupiah(int amount) => formatRupiah(amount);
 
   List<Map<String, dynamic>> get _currentPackages =>
       _packages.isNotEmpty ? _packages : _defaultPackages;

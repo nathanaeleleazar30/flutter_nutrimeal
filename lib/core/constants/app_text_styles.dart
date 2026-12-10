@@ -101,31 +101,6 @@ class AppTextStyles {
     height: 1.45,
   );
 
-  // Modal Text Styles
-  static TextStyle modalTitle = GoogleFonts.plusJakartaSans(
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
-    color: AppColors.textDark,
-  );
-
-  static TextStyle modalSubtitle = GoogleFonts.plusJakartaSans(
-    fontSize: 12,
-    fontWeight: FontWeight.w400,
-    color: AppColors.textSecondary,
-  );
-
-  static TextStyle accountName = GoogleFonts.plusJakartaSans(
-    fontSize: 13.5,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textDark,
-  );
-
-  static TextStyle accountEmail = GoogleFonts.plusJakartaSans(
-    fontSize: 12,
-    fontWeight: FontWeight.w400,
-    color: AppColors.textMuted,
-  );
-
   static TextStyle otpDigit = GoogleFonts.plusJakartaSans(
     fontSize: 22,
     fontWeight: FontWeight.w800,

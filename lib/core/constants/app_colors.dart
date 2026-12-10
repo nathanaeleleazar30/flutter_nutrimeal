@@ -4,7 +4,6 @@ class AppColors {
   // Background & Doodle Colors
   static const Color mintBackground = Color(0xFFC3E7C4);
   static const Color doodleStroke = Color(0xFF235836);
-  static const Color headerMint = Color(0xFFD6F0D8);
 
   // Brand Colors
   static const Color primaryGreen = Color(0xFF22C55E);
@@ -23,7 +22,6 @@ class AppColors {
   static const Color white = Color(0xFFFFFFFF);
   static const Color inputBackground = Color(0xFFF3F4F6);
   static const Color inputBorder = Color(0xFFE5E7EB);
-  static const Color cardShadow = Color(0x15000000);
   static const Color cardBg = Color(0xFFF9FAFB);
 
   // Validation & Error Colors
@@ -32,7 +30,6 @@ class AppColors {
   static const Color errorBackground = Color(0xFFFEF2F2);
 
   // Utilities
-  static const Color circleButtonBg = Color(0xFFD1D5DB);
   static const Color otpBoxBg = Color(0xFFF3F4F6);
   static const Color otpBoxBorder = Color(0xFFE5E7EB);
 

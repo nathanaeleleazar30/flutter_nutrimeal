@@ -577,19 +577,7 @@ class NutriMealMenuController extends ChangeNotifier {
   // Offline-First & Storage State
   // -----------------------------------------------------------------------
   bool _isLoadingMenu = false;
-  bool get isLoadingMenu => _isLoadingMenu;
-
-  String? _menuError;
-  String? get menuError => _menuError;
-
   bool _menuLoadedFromApi = false;
-  bool get menuLoadedFromApi => _menuLoadedFromApi;
-
-  bool _isOffline = false;
-  bool get isOffline => _isOffline;
-
-  int? _lastSyncUtcMillis;
-  int? get lastSyncUtcMillis => _lastSyncUtcMillis;
 
   /// Helper untuk menambahkan kategori baru dari menu
   void _syncDynamicCategories(List<MenuItem> items) {
@@ -613,7 +601,6 @@ class NutriMealMenuController extends ChangeNotifier {
       if (savedCategory != null && savedCategory.isNotEmpty) {
         _selectedCategory = savedCategory;
       }
-      _lastSyncUtcMillis = await _prefsService.getLastCacheSyncUtcMillis();
     } catch (e) {
       debugPrint('[MenuController] Error reading SharedPreferences: $e');
     }
@@ -663,25 +650,11 @@ class NutriMealMenuController extends ChangeNotifier {
   Future<void> fetchMenusFromApi() async {
     if (_isLoadingMenu) return;
     _isLoadingMenu = true;
-    _menuError = null;
     notifyListeners();
 
     try {
-      final success = await _mealRepository.fetchAndCacheMeals();
-      _isOffline = !success;
-
-      if (success) {
-        _lastSyncUtcMillis = await _prefsService.getLastCacheSyncUtcMillis();
-        _menuError = null;
-      } else {
-        if (_menuItems.isEmpty) {
-          _menuError =
-              'Tidak dapat terhubung ke server. Menampilkan menu offline.';
-        }
-      }
+      await _mealRepository.fetchAndCacheMeals();
     } catch (e) {
-      _isOffline = true;
-      _menuError = 'Gagal memuat data menu: $e';
       debugPrint('[MenuController] Error fetchMenusFromApi: $e');
     } finally {
       _isLoadingMenu = false;
@@ -802,11 +775,7 @@ class NutriMealMenuController extends ChangeNotifier {
   }
 
   // Navigation State
-  int _currentBottomNavIndex = 0;
-  int get currentBottomNavIndex => _currentBottomNavIndex;
-
   void setBottomNavIndex(int index) {
-    _currentBottomNavIndex = index;
     notifyListeners();
   }
 
@@ -857,7 +826,7 @@ class NutriMealMenuController extends ChangeNotifier {
     return 'Senin';
   }
 
-  String _selectedMenuDay = defaultActiveWeekday();
+  final String _selectedMenuDay = defaultActiveWeekday();
   String get selectedMenuDay => _selectedMenuDay;
 
   final Map<String, List<MenuItem>> _mealsByDay = {};
@@ -874,13 +843,6 @@ class NutriMealMenuController extends ChangeNotifier {
 
   bool hasFetchedScheduleDay(String day) => _mealsByDay.containsKey(day);
 
-  Future<void> selectMenuDay(String day) async {
-    if (!menuWeekDays.contains(day)) return;
-    _selectedMenuDay = day;
-    notifyListeners();
-    await fetchMenusByDay(day);
-  }
-
   Future<void> fetchMenusByDay(String day, {bool silent = false}) async {
     if (!menuWeekDays.contains(day)) return;
     if (!silent) {
@@ -892,7 +854,6 @@ class NutriMealMenuController extends ChangeNotifier {
       if (fetched != null) {
         _mealsByDay[day] = fetched;
         _syncDynamicCategories(fetched);
-        _isOffline = false;
       }
     } catch (e) {
       debugPrint('[MenuController] Error fetchMenusByDay($day): $e');
@@ -1253,7 +1214,6 @@ class NutriMealMenuController extends ChangeNotifier {
   }
 
   int get cartItemCount => _cartItems.fold(0, (sum, i) => sum + i.quantity);
-  int get totalItems => cartItemCount;
 
   void addToCart(MenuItem item, {int quantity = 1}) {
     final index = _cartItems.indexWhere((c) => c.item.id == item.id);
@@ -1325,28 +1285,6 @@ class NutriMealMenuController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void resetToDemoCart() {
-    _cartItems.clear();
-    _initDefaultCart();
-    _shippingVoucherCode = null;
-    _shippingVoucherDiscount = 0;
-    _menuVoucherCode = null;
-    _menuVoucherDiscount = 0;
-    _persistCart();
-    notifyListeners();
-  }
-
-  // Backwards compatible method
-  void incrementCart([int count = 1]) {
-    if (_cartItems.isNotEmpty) {
-      _cartItems[0].quantity += count;
-    } else if (_menuItems.isNotEmpty) {
-      _cartItems.add(CartItem(item: _menuItems[0], quantity: count));
-    }
-    _persistCart();
-    notifyListeners();
-  }
-
   void _persistCart() {
     final key = _activeAccountKey;
     if (key == null || key.isEmpty) return;
@@ -1365,7 +1303,6 @@ class NutriMealMenuController extends ChangeNotifier {
   // Lokasi Dapur / Origin Pengiriman: Fakultas Vokasi Universitas Brawijaya Dieng
   static const double kitchenLatitude = -7.9718;
   static const double kitchenLongitude = 112.5963;
-  static const String kitchenName = 'Fakultas Vokasi UB Dieng';
   static const int shippingRatePerKm = 2000;
 
   double? get deliveryDistanceKm {
@@ -1461,25 +1398,6 @@ class NutriMealMenuController extends ChangeNotifier {
     return val;
   }
 
-  bool applyVoucherData(Map<String, dynamic> voucher) {
-    final minSpend = int.tryParse('${voucher['min_spend']}') ?? 0;
-    if (subtotal < minSpend) {
-      return false;
-    }
-    final code = (voucher['code'] ?? '').toString().toUpperCase();
-    final calculatedDiscount = _calculateDiscountForVoucher(voucher);
-
-    if (isShippingVoucher(voucher)) {
-      _shippingVoucherCode = code;
-      _shippingVoucherDiscount = calculatedDiscount;
-    } else {
-      _menuVoucherCode = code;
-      _menuVoucherDiscount = calculatedDiscount;
-    }
-    notifyListeners();
-    return true;
-  }
-
   bool applySelectedVouchers({
     Map<String, dynamic>? shippingVoucher,
     Map<String, dynamic>? menuVoucher,
@@ -1512,22 +1430,6 @@ class NutriMealMenuController extends ChangeNotifier {
 
     notifyListeners();
     return true;
-  }
-
-  bool applyVoucher(String code) {
-    final cleanCode = code.trim().toUpperCase();
-    if (cleanCode == 'NUTRIHEMAT' || cleanCode == 'NUTRISEHAT') {
-      _menuVoucherCode = cleanCode;
-      _menuVoucherDiscount = 10000;
-      notifyListeners();
-      return true;
-    } else if (cleanCode == 'DISKON10') {
-      _menuVoucherCode = cleanCode;
-      _menuVoucherDiscount = (subtotal * 0.10).round();
-      notifyListeners();
-      return true;
-    }
-    return false;
   }
 
   void removeVoucher() {
@@ -1803,16 +1705,6 @@ class NutriMealMenuController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateDeliveryAddress(DeliveryAddress address) {
-    _customDeliveryAddress = address;
-    final index = _savedAddresses.indexWhere((a) => a.id == address.id);
-    if (index != -1) {
-      _savedAddresses[index] = address;
-    }
-    _persistAddresses().catchError((_) {});
-    notifyListeners();
-  }
-
   void addSavedAddress(DeliveryAddress address) {
     if (_savedAddresses.length >= 5) return;
     if (address.isDefault) {
@@ -1861,8 +1753,6 @@ class NutriMealMenuController extends ChangeNotifier {
   // Active Pending QRIS Payment & Idempotency State
   QrisPayment? _activePendingPayment;
   QrisPayment? get activePendingPayment => _activePendingPayment;
-  bool _isLoadingActivePayment = false;
-  bool get isLoadingActivePayment => _isLoadingActivePayment;
   String? _cachedIdempotencyKey;
   String? _cachedIdempotencyFingerprint;
 
@@ -1978,7 +1868,6 @@ class NutriMealMenuController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
-    _isLoadingActivePayment = true;
     try {
       final api = service ?? PaymentService();
       final active = await api.getActivePayment(authToken: authToken);
@@ -1989,7 +1878,6 @@ class NutriMealMenuController extends ChangeNotifier {
     } catch (_) {
       return _activePendingPayment;
     } finally {
-      _isLoadingActivePayment = false;
       notifyListeners();
     }
   }

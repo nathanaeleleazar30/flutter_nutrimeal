@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 
 class PaymentMethodScreen extends StatefulWidget {
   final bool showBottomBar;
@@ -23,17 +24,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
     _selectedMethod = controller.selectedPaymentId;
   }
 
-  String _formatRupiah(int amount) {
-    final str = amount.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(str[i]);
-    }
-    return 'Rp ${buffer.toString()}';
-  }
+  String _formatRupiah(int amount) => formatRupiah(amount, withSpace: true);
 
   @override
   Widget build(BuildContext context) {

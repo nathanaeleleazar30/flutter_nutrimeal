@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/center_feedback_toast.dart';
 import '../../data/models/checkout_slot.dart';
 import '../../data/models/qris_payment.dart';
@@ -114,17 +115,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     _pollTimer = null;
   }
 
-  String _formatRupiah(int amount) {
-    final str = amount.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(str[i]);
-    }
-    return 'Rp$buffer';
-  }
+  String _formatRupiah(int amount) => formatRupiah(amount);
 
   String _formatCountdown(Duration duration) {
     final safe = duration.isNegative ? Duration.zero : duration;

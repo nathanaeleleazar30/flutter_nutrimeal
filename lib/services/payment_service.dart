@@ -25,7 +25,6 @@ class PaymentApiException implements Exception {
 
   bool get isUnauthorized => statusCode == 401;
   bool get isConflict => statusCode == 409;
-  bool get isTimeout => statusCode == 408;
   bool get isProcessing => errorCode == 'PAYMENT_PROCESSING';
   bool get isIdempotencyMismatch => errorCode == 'IDEMPOTENCY_MISMATCH';
   bool get isClosed => errorCode == 'PAYMENT_CLOSED';

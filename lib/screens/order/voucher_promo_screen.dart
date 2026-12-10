@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../services/api_service.dart';
 import '../../core/widgets/center_feedback_toast.dart';
 
@@ -115,21 +116,7 @@ class _VoucherPromoScreenState extends State<VoucherPromoScreen> {
     if (str.isEmpty) return '';
     final dt = DateTime.tryParse(str);
     if (dt != null) {
-      const months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'Mei',
-        'Jun',
-        'Jul',
-        'Agu',
-        'Sep',
-        'Okt',
-        'Nov',
-        'Des',
-      ];
-      return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}';
+      return '${dt.day.toString().padLeft(2, '0')} ${kShortMonthsId[dt.month - 1]} ${dt.year}';
     }
     return str.split('T').first.split(' ').first;
   }

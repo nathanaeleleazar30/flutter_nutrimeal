@@ -53,10 +53,6 @@ class NotificationService {
   String? get fcmToken => _fcmToken;
 
   bool _isFirebaseReady = false;
-  bool get isFirebaseReady => _isFirebaseReady;
-
-  bool _isLocalNotificationReady = false;
-  bool get isLocalNotificationReady => _isLocalNotificationReady;
 
   /// Notifier agar UI dapat mendengarkan perubahan token secara reaktif
   final ValueNotifier<String?> fcmTokenNotifier = ValueNotifier<String?>(null);
@@ -268,7 +264,6 @@ class NotificationService {
         await androidPlugin.createNotificationChannel(_highImportanceChannel);
       }
 
-      _isLocalNotificationReady = true;
       if (kDebugMode) {
         print('[NotificationService] ✅ Local Notifications siap.');
       }
@@ -436,17 +431,6 @@ class NotificationService {
       if (kDebugMode) {
         print('[NotificationService] Gagal mengambil FCM Token: $e');
       }
-      return null;
-    }
-  }
-
-  /// Refresh token secara manual dari UI / tombol refresh
-  Future<String?> refreshFcmTokenManual() async {
-    if (!_isFirebaseReady) return null;
-    try {
-      final messaging = FirebaseMessaging.instance;
-      return await _fetchFcmToken(messaging);
-    } catch (_) {
       return null;
     }
   }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/local/preferences/preferences_service.dart';
 import '../../data/models/checkout_slot.dart';
 import '../../services/api_service.dart';
@@ -1151,23 +1152,8 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
     final parsed = DateTime.tryParse(raw.trim());
     if (parsed == null) return raw.trim();
     final wib = parsed.toUtc().add(const Duration(hours: 7));
-    const months = [
-      '',
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
     final dd = wib.day.toString().padLeft(2, '0');
-    return '$dd ${months[wib.month]} ${wib.year}';
+    return '$dd ${kShortMonthsId[wib.month - 1]} ${wib.year}';
   }
 
   String _resolveUpcomingDeliveryText(Map<String, dynamic> sub) {

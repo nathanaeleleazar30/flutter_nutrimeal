@@ -5,19 +5,11 @@ class ApiConfig {
   /// Default Client ID untuk fallback pengujian lokal
   static const String _defaultWebClientId =
       '692683965471-fhlmrbkuf99b6mo2gh366vv18g50tpc2.apps.googleusercontent.com';
-  static const String _defaultAndroidClientId =
-      '326249737628-2glmsskab2ds7pe1p4f76hff1sp45vh3.apps.googleusercontent.com';
 
   /// Google OAuth Web Client ID (dapat dioverride via: --dart-define=GOOGLE_WEB_CLIENT_ID=...)
   static const String webClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
     defaultValue: _defaultWebClientId,
-  );
-
-  /// Google OAuth Android Client ID (dapat dioverride via: --dart-define=GOOGLE_ANDROID_CLIENT_ID=...)
-  static const String androidClientId = String.fromEnvironment(
-    'GOOGLE_ANDROID_CLIENT_ID',
-    defaultValue: _defaultAndroidClientId,
   );
 
   /// IP Wi-Fi komputer host saat ini — sesuaikan dengan IP lokal laptop/PC
@@ -52,15 +44,6 @@ class ApiConfig {
 
     return 'http://localhost:5000';
   }
-
-  static String get googleAuthUrl => '$baseUrl/api/auth/google';
-  static String get loginUrl => '$baseUrl/api/auth/login';
-  static String get customerRegisterUrl =>
-      '$baseUrl/api/auth/customer-register';
-  static String get customerMeUrl => '$baseUrl/api/auth/customer-me';
-  static String get customerFcmTokenUrl => '$baseUrl/api/customers/fcm-token';
-  static String get notificationsUrl => '$baseUrl/api/notifications';
-  static String get aiPlannerUrl => '$baseUrl/api/ai-planner/generate';
 
   static List<String> _buildCandidates(String path) {
     if (isProduction) {
