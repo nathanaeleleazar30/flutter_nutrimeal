@@ -22,7 +22,7 @@ class ApiConfig {
 
   /// IP Wi-Fi komputer host saat ini — sesuaikan dengan IP lokal laptop/PC
   /// Ganti ini dengan IP Wi-Fi laptop/PC Anda jika menggunakan HP fisik
-  static const String hostLanIp = '172.16.30.242';
+  static const String hostLanIp = '192.168.222.3';
 
   /// URL Produksi Backend (disetel via build flag: --dart-define=API_URL=https://api.domain.com)
   static const String productionApiUrl = String.fromEnvironment('API_URL');
@@ -175,6 +175,10 @@ class ApiConfig {
   /// Daftar URL alternatif backend untuk Kirim Pesan Chat (/api/chat/messages)
   static List<String> get candidateChatMessagesUrls =>
       _buildCandidates('/api/chat/messages');
+
+  /// Daftar URL alternatif backend untuk Status Online Admin (/api/chat/admin-presence)
+  static List<String> get candidateChatAdminPresenceUrls =>
+      _buildCandidates('/api/chat/admin-presence');
 
   /// Endpoint pembayaran QRIS berbasis single baseUrl (tanpa fallback ke LAN/localhost lain)
   static String get paymentQuoteUrl => '$baseUrl/api/payments/quote';

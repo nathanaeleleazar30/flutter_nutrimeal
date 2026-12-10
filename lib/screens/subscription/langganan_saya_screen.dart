@@ -1188,6 +1188,19 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
     }
 
     final minutes = wib.hour * 60 + wib.minute;
+    final backendSlot = (sub['delivery_time_slot'] ?? '').toString().trim();
+    if (backendSlot.isNotEmpty &&
+        !backendSlot.contains('11.30') &&
+        !backendSlot.contains('19:30') &&
+        !backendSlot.contains('Slot Utama')) {
+      final lower = backendSlot.toLowerCase();
+      if ((minutes < 13 * 60 && lower.contains('siang')) ||
+          (minutes >= 13 * 60 && minutes < 19 * 60 && lower.contains('malam')) ||
+          (minutes >= 19 * 60 &&
+              (lower.contains('besok') || lower.contains('senin')))) {
+        return backendSlot;
+      }
+    }
     if (hasLunch && minutes < 13 * 60) {
       return '12:00 - 13:00 WIB (Makan Siang Hari Ini)';
     }

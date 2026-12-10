@@ -197,6 +197,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _buildSectionLabel('TRANSAKSI'),
                           const SizedBox(height: 8),
                           _buildMenuItemRow(
+                            icon: Icons.receipt_long_rounded,
+                            iconColor: const Color(0xFF16A34A),
+                            iconBg: const Color(0xFFDCFCE7),
+                            title: 'Riwayat Pesanan',
+                            subtitle: 'Lacak status & riwayat order Anda',
+                            onTap: () {
+                              Navigator.pushNamed(context, '/riwayat-pesanan');
+                            },
+                          ),
+                          const Divider(height: 20, color: Color(0xFFF1F5F9)),
+                          _buildMenuItemRow(
                             icon: Icons.account_balance_wallet_rounded,
                             iconColor: const Color(0xFF64748B),
                             iconBg: const Color(0xFFF1F5F9),

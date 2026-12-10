@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/qris_payment.dart';
 import '../../data/schedule_data.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/main_top_bar.dart';
 import '../../widgets/menu_card.dart';
 import '../../widgets/nutri_meal_image.dart';
@@ -28,13 +30,22 @@ class BerandaScreen extends StatefulWidget {
   State<BerandaScreen> createState() => _BerandaScreenState();
 }
 
-class _BerandaScreenState extends State<BerandaScreen> {
+class _BerandaScreenState extends State<BerandaScreen>
+    with WidgetsBindingObserver {
   late final TextEditingController _searchController;
+  StreamSubscription<Map<String, dynamic>>? _fcmPushSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _searchController = TextEditingController();
+    _fcmPushSub = NotificationService.instance.onForegroundPushStream.listen((
+      _,
+    ) {
+      if (!mounted) return;
+      _syncNotificationBadge();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final auth = context.read<AuthController>();
@@ -45,7 +56,23 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _syncNotificationBadge();
+    }
+  }
+
+  void _syncNotificationBadge() {
+    final auth = context.read<AuthController>();
+    final menu = context.read<NutriMealMenuController>();
+    menu.refreshUnreadNotificationCount(auth.customerId);
+    menu.refreshActivePendingPayment(auth.authToken);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _fcmPushSub?.cancel();
     _searchController.dispose();
     super.dispose();
   }

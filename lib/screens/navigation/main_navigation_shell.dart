@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
+import '../../services/notification_service.dart';
 import '../beranda_screen.dart';
 import '../galeri_menu_screen.dart';
 import '../jadwal_screen.dart';
@@ -18,13 +20,25 @@ class MainNavigationShell extends StatefulWidget {
   State<MainNavigationShell> createState() => _MainNavigationShellState();
 }
 
-class _MainNavigationShellState extends State<MainNavigationShell> {
+class _MainNavigationShellState extends State<MainNavigationShell>
+    with WidgetsBindingObserver {
   late int _currentIndex;
+  StreamSubscription<Map<String, dynamic>>? _fcmPushSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentIndex = widget.initialIndex;
+    _fcmPushSub = NotificationService.instance.onForegroundPushStream.listen((
+      _,
+    ) {
+      if (!mounted) return;
+      final auth = context.read<AuthController>();
+      context.read<NutriMealMenuController>().refreshUnreadNotificationCount(
+        auth.customerId,
+      );
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final auth = context.read<AuthController>();
@@ -40,7 +54,25 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           fallbackPhone: auth.customerPhone,
         );
       }
+      menu.refreshUnreadNotificationCount(auth.customerId);
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final auth = context.read<AuthController>();
+      context.read<NutriMealMenuController>().refreshUnreadNotificationCount(
+        auth.customerId,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _fcmPushSub?.cancel();
+    super.dispose();
   }
 
   void _onTabTapped(int index) {

@@ -61,6 +61,12 @@ class NotificationService {
   /// Notifier agar UI dapat mendengarkan perubahan token secara reaktif
   final ValueNotifier<String?> fcmTokenNotifier = ValueNotifier<String?>(null);
 
+  /// Stream event saat push FCM diterima di foreground / dibuka
+  final StreamController<Map<String, dynamic>> _foregroundPushController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get onForegroundPushStream =>
+      _foregroundPushController.stream;
+
   /// Penyimpanan notifikasi lokal in-memory (disinkronkan dengan UI dan backend)
   final List<Map<String, dynamic>> _inMemoryNotifications = [];
   List<Map<String, dynamic>> get inMemoryNotifications =>
@@ -324,9 +330,17 @@ class NotificationService {
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         if (kDebugMode) {
           print(
-            '[NotificationService] 📩 Pesan Foreground diterima: ${message.notification?.title}',
+            '[NotificationService] 📩 Pesan Foreground diterima: ${message.notification?.title ?? message.data['title']}',
           );
         }
+        _foregroundPushController.add({
+          ...message.data,
+          'title': message.notification?.title ?? message.data['title'],
+          'body': message.notification?.body ?? message.data['body'],
+          'type': message.data['type'] ?? 'general',
+          'route':
+              message.data['route'] ?? message.data['screen'] ?? '/notifikasi',
+        });
         _showForegroundNotification(message);
       });
 
@@ -337,6 +351,14 @@ class NotificationService {
             '[NotificationService] 📲 Notifikasi di-tap dari background: ${message.data}',
           );
         }
+        _foregroundPushController.add({
+          ...message.data,
+          'title': message.notification?.title ?? message.data['title'],
+          'body': message.notification?.body ?? message.data['body'],
+          'type': message.data['type'] ?? 'general',
+          'route':
+              message.data['route'] ?? message.data['screen'] ?? '/notifikasi',
+        });
         _handleRemoteMessageNavigation(message);
       });
 
@@ -487,15 +509,20 @@ class NotificationService {
   /// Menampilkan banner notifikasi lokal saat ada push message masuk di Foreground
   Future<void> _showForegroundNotification(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification == null) return;
+    final title = notification?.title ?? message.data['title']?.toString();
+    final body = notification?.body ?? message.data['body']?.toString();
+    if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) {
+      return;
+    }
 
     final route =
-        message.data['route'] ?? message.data['screen'] ?? '/notifikasi';
+        (message.data['route'] ?? message.data['screen'] ?? '/notifikasi')
+            .toString();
 
     await _localNotifications.show(
       message.hashCode,
-      notification.title ?? 'NutriMeal',
-      notification.body ?? '',
+      title ?? 'NutriMeal',
+      body ?? '',
       NotificationDetails(
         android: AndroidNotificationDetails(
           _highImportanceChannel.id,

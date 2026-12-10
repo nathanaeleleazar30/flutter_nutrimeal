@@ -31,14 +31,26 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final token = context.read<AuthController>().authToken;
+      final auth = context.read<AuthController>();
+      final token = auth.authToken;
       final menu = context.read<NutriMealMenuController>();
       menu.syncSelectedDeliverySlot(_checkoutSlots);
       menu.refreshActivePendingPayment(token);
       menu.fetchMenusFromApi();
       _loadCheckoutSlots();
+      await menu.syncAddressesFromBackend(auth.customerId, authToken: token);
+      if (menu.deliveryAddress.fullAddress.isNotEmpty &&
+          !menu.deliveryAddress.fullAddress.contains('Belum ada alamat') &&
+          (menu.deliveryAddress.latitude == null ||
+              menu.deliveryAddress.longitude == null)) {
+        await menu.ensureAddressHasCoordinates(
+          menu.deliveryAddress,
+          customerId: auth.customerId,
+          authToken: token,
+        );
+      }
     });
   }
 
@@ -1422,16 +1434,6 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                           ),
                         ],
                       ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      distanceKm != null
-                          ? 'Dari Fakultas Vokasi UB Dieng • Rp2.000/km'
-                          : 'Dari Fakultas Vokasi UB Dieng (pin peta untuk jarak)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        color: const Color(0xFF94A3B8),
-                      ),
                     ),
                   ],
                 ),
