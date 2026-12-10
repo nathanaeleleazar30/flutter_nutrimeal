@@ -26,6 +26,7 @@ import 'package:frontend_nutrimeal/screens/notifikasi_screen.dart';
 import 'package:frontend_nutrimeal/screens/bantuan_faq_screen.dart';
 import 'package:frontend_nutrimeal/screens/langganan_saya_screen.dart';
 import 'package:frontend_nutrimeal/screens/langganan_katalog_screen.dart';
+import 'package:frontend_nutrimeal/screens/riwayat_pesanan_screen.dart';
 import 'package:frontend_nutrimeal/widgets/custom_button.dart';
 import 'package:frontend_nutrimeal/widgets/google_sign_in_button.dart';
 
@@ -569,6 +570,84 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1 x Grilled Chicken masuk keranjang'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'NotifikasiScreen displays pesanan type notification with green order icon',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthController()),
+            ChangeNotifierProvider(create: (_) => NutriMealMenuController()),
+          ],
+          child: MaterialApp(
+            home: NotifikasiScreen(
+              initialNotifications: [
+                {
+                  'id': 101,
+                  'title': 'Pesanan Telah Diterima (#ORD-101)',
+                  'body': 'Terima kasih sudah memesan di NutriMeal!',
+                  'type': 'pesanan',
+                  'order_id': 'ORD-101',
+                  'route': '/notifikasi',
+                  'is_read': false,
+                  'created_at': '2026-12-11T09:00:00Z',
+                },
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pesanan Telah Diterima (#ORD-101)'), findsOneWidget);
+      expect(
+        find.text('Terima kasih sudah memesan di NutriMeal!'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.receipt_long_rounded), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'RiwayatPesananScreen renders orders fetched from backend override',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthController()),
+            ChangeNotifierProvider(create: (_) => NutriMealMenuController()),
+          ],
+          child: MaterialApp(
+            home: RiwayatPesananScreen(
+              customerIdOverride: 'cust-123',
+              fetchOrdersOverride: (_) async => [
+                {
+                  'id': 99,
+                  'order_code': '#ORD-MANUAL-99',
+                  'status': 'Diproses',
+                  'payment_status': 'Lunas',
+                  'total_price': 45000,
+                  'delivery_schedule': 'Makan Siang • 12:00 - 13:00 WIB',
+                  'created_at': '2026-12-11T09:00:00Z',
+                  'items': [
+                    {'menu_name': 'Grilled Chicken Salad', 'quantity': 1},
+                  ],
+                },
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Riwayat Pesanan'), findsOneWidget);
+      expect(find.text('#ORD-MANUAL-99'), findsOneWidget);
+      expect(find.text('Diproses'), findsOneWidget);
+      expect(find.text('1x Grilled Chicken Salad'), findsOneWidget);
+      expect(find.text('Rp 45.000'), findsOneWidget);
     },
   );
 }

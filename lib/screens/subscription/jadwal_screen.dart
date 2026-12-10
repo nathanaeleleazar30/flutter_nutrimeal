@@ -25,10 +25,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _selectedDayIndex = (now.weekday >= 1 && now.weekday <= 5)
-        ? (now.weekday - 1)
-        : 0;
+    _selectedDayIndex = NutriMealMenuController.defaultActiveWeekdayIndex();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final dayName = NutriMealMenuController.menuWeekDays[_selectedDayIndex];

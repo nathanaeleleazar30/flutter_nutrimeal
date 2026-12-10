@@ -199,6 +199,18 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       return;
     }
 
+    var activeAddr = menu.deliveryAddress;
+    if (!_isSubscriptionOrder &&
+        (activeAddr.latitude == null || activeAddr.longitude == null)) {
+      await menu.syncAddressesFromBackend(auth.customerId, authToken: token);
+      activeAddr = await menu.ensureAddressHasCoordinates(
+        menu.deliveryAddress,
+        customerId: auth.customerId,
+        authToken: token,
+      );
+      if (!mounted) return;
+    }
+
     final delivery = _resolveDeliveryData(auth, menu);
     if (delivery.address.isEmpty ||
         delivery.address.contains('Belum ada alamat') ||
@@ -352,6 +364,18 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         _prepareError = 'Sesi login berakhir. Silakan login kembali.';
       });
       return;
+    }
+
+    var activeAddr = menu.deliveryAddress;
+    if (!_isSubscriptionOrder &&
+        (activeAddr.latitude == null || activeAddr.longitude == null)) {
+      await menu.syncAddressesFromBackend(auth.customerId, authToken: token);
+      activeAddr = await menu.ensureAddressHasCoordinates(
+        menu.deliveryAddress,
+        customerId: auth.customerId,
+        authToken: token,
+      );
+      if (!mounted) return;
     }
 
     final delivery = _resolveDeliveryData(auth, menu);
@@ -1904,7 +1928,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     if (payment.shippingFee > 0) ...[
                       const SizedBox(height: 6),
                       _priceRow(
-                        'Ongkos Kirim',
+                        payment.distanceKm != null
+                            ? 'Ongkos Kirim (${payment.distanceKm!.toStringAsFixed(1)} km)'
+                            : 'Ongkos Kirim',
                         _formatRupiah(payment.shippingFee),
                       ),
                     ],

@@ -46,6 +46,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
   String _searchQuery = '';
 
   Timer? _pollTimer;
+  bool _isAdminOnline = false;
   String _conversationId = 'conv-cst-1';
   String _customerId = 'cst-1';
   String _customerName = 'Andi Pratama';
@@ -57,18 +58,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
       text:
           'Halo! Selamat datang di layanan Customer Care NutriMeal. Ada kendala jadwal pengiriman katering, perubahan alamat, atau konsultasi menu yang bisa kami bantu hari ini?',
       time: '08:00',
-      chips: [
-        'Ubah Alamat Pengiriman',
-        'Ganti Jadwal Makan Siang',
-        'Konsultasi Alergi Menu',
-      ],
     ),
-  ];
-
-  final List<String> _quickBottomSuggestions = [
-    'Cek posisi kurir hari ini',
-    'Pause langganan weekend',
-    'Minta invoice langganan',
   ];
 
   @override
@@ -100,6 +90,16 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
     });
   }
 
+  bool? _parseOnlineFlag(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    final s = raw.toString().trim().toLowerCase();
+    if (s == 'true' || s == '1' || s == 'online') return true;
+    if (s == 'false' || s == '0' || s == 'offline') return false;
+    return null;
+  }
+
   Future<void> _fetchConversation({bool isInitial = false}) async {
     try {
       final data = await ApiService.instance.fetchChatConversation(
@@ -108,7 +108,20 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
         customerPhone: _customerPhone,
       );
 
-      if (data != null && mounted) {
+      bool? resolvedOnline = _parseOnlineFlag(
+        data?['admin_online'] ?? data?['adminOnline'],
+      );
+      resolvedOnline ??= await ApiService.instance.fetchAdminPresence();
+
+      if (!mounted) return;
+
+      if (resolvedOnline != null && resolvedOnline != _isAdminOnline) {
+        setState(() {
+          _isAdminOnline = resolvedOnline!;
+        });
+      }
+
+      if (data != null) {
         if (data['id'] != null) {
           _conversationId = data['id'].toString();
         }
@@ -130,16 +143,6 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                       : null);
             final isRead = raw['read'] == true;
 
-            // Beri chips bantuan pada pesan sambutan pertama CS
-            List<String>? chips;
-            if (!isUser && i == 0) {
-              chips = const [
-                'Ubah Alamat Pengiriman',
-                'Ganti Jadwal Makan Siang',
-                'Konsultasi Alergi Menu',
-              ];
-            }
-
             newMsgList.add(
               AdminChatMessage(
                 id: raw['id']?.toString(),
@@ -148,7 +151,6 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                 time: time,
                 hasTicketCard: ticket != null,
                 ticket: ticket,
-                chips: chips,
                 isRead: isRead,
               ),
             );
@@ -373,7 +375,9 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                           width: 10,
                           height: 10,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryGreen,
+                            color: _isAdminOnline
+                                ? AppColors.primaryGreen
+                                : const Color(0xFF94A3B8),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2),
                           ),
@@ -407,11 +411,13 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                               ),
                             ),
                             Text(
-                              'Online',
+                              _isAdminOnline ? 'Online' : 'Offline',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.primaryGreen,
+                                color: _isAdminOnline
+                                    ? AppColors.primaryGreen
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ],
@@ -469,7 +475,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'Hari ini, 24 Oktober 2024',
+                'Hari ini',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -520,9 +526,6 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                     },
                   ),
           ),
-
-          // Quick Suggestion Chips
-          _buildQuickSuggestions(),
 
           // Bottom Input Bar
           _buildBottomInputBar(),
@@ -657,47 +660,6 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                       ],
                     ),
                   ),
-
-                  // Quick Action Chips below message
-                  if (message.chips != null) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: message.chips!.map((chip) {
-                        return GestureDetector(
-                          onTap: () => _sendMessage(chip),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.02),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              chip,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF334155),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -979,60 +941,6 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF334155),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickSuggestions() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.quickreply_outlined,
-                size: 14,
-                color: AppColors.primaryGreen,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'Saran pesan cepat:',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _quickBottomSuggestions.map((sug) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    label: Text(sug),
-                    onPressed: () => _sendMessage(sug),
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    labelStyle: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                );
-              }).toList(),
             ),
           ),
         ],

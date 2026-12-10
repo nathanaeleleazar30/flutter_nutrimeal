@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -9,23 +10,57 @@ import '../../services/notification_service.dart';
 import '../../core/widgets/center_feedback_toast.dart';
 
 class NotifikasiScreen extends StatefulWidget {
-  const NotifikasiScreen({super.key});
+  final List<Map<String, dynamic>>? initialNotifications;
+
+  const NotifikasiScreen({super.key, this.initialNotifications});
 
   @override
   State<NotifikasiScreen> createState() => _NotifikasiScreenState();
 }
 
-class _NotifikasiScreenState extends State<NotifikasiScreen> {
+class _NotifikasiScreenState extends State<NotifikasiScreen>
+    with WidgetsBindingObserver {
   int _selectedFilterIndex = 0; // 0: Semua, 1: Pesanan, 2: Promo & Diskon
   bool _isLoading = true;
   List<Map<String, dynamic>> _notifications = [];
+  StreamSubscription<Map<String, dynamic>>? _fcmPushSub;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadNotifications();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.initialNotifications != null) {
+      _notifications = List<Map<String, dynamic>>.from(
+        widget.initialNotifications!,
+      );
+      _isLoading = false;
+    }
+    _fcmPushSub = NotificationService.instance.onForegroundPushStream.listen((
+      _,
+    ) {
+      if (mounted) {
+        _loadNotifications();
+      }
     });
+    if (widget.initialNotifications == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadNotifications();
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadNotifications();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _fcmPushSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadNotifications() async {
@@ -131,6 +166,19 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           ],
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              Navigator.pushNamed(context, '/riwayat-pesanan');
+            },
+            child: Text(
+              'Riwayat Pesanan',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F8A50),
+              ),
+            ),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogCtx),
             style: ElevatedButton.styleFrom(
@@ -396,9 +444,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     Color iconColor = const Color(0xFF166534);
 
     if (type == 'order' || type == 'pesanan') {
-      iconData = Icons.two_wheeler_rounded;
+      iconData = Icons.receipt_long_rounded;
       iconBg = const Color(0xFFDCFCE7);
-      iconColor = const Color(0xFF166534);
+      iconColor = const Color(0xFF16A34A);
     } else if (type == 'subscription' || type == 'langganan') {
       iconData = Icons.calendar_month_rounded;
       iconBg = const Color(0xFFEEF2FF);
@@ -554,7 +602,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                           ],
                         ),
                       ),
-                    ] else if (item['estimated_minutes'] != null ||
+                    ] else if (type == 'order' ||
+                        type == 'pesanan' ||
+                        item['estimated_minutes'] != null ||
                         item['order_id'] != null) ...[
                       const SizedBox(height: 8),
                       Container(
@@ -571,13 +621,13 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.delivery_dining_rounded,
+                              Icons.receipt_long_rounded,
                               size: 15,
-                              color: Color(0xFF166534),
+                              color: Color(0xFF16A34A),
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'Pesanan Diproses • Tap untuk detail',
+                              'Pesanan • Tap untuk detail',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,

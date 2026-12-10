@@ -36,6 +36,7 @@ class PaymentQuote {
   final int subtotal;
   final int tax;
   final int shippingFee;
+  final double? distanceKm;
   final int discount;
   final int total;
   final String? voucherCode;
@@ -48,6 +49,7 @@ class PaymentQuote {
     required this.subtotal,
     required this.tax,
     required this.shippingFee,
+    this.distanceKm,
     required this.discount,
     required this.total,
     this.voucherCode,
@@ -74,6 +76,7 @@ class PaymentQuote {
       subtotal: _parseInt(json['subtotal']),
       tax: _parseInt(json['tax']),
       shippingFee: _parseInt(json['shipping_fee']),
+      distanceKm: _parseDouble(json['distance_km'] ?? json['distanceKm']),
       discount: _parseInt(json['discount']),
       total: _parseInt(json['total']),
       voucherCode: json['voucher_code']?.toString(),
@@ -91,6 +94,7 @@ class QrisPayment {
   final int subtotal;
   final int tax;
   final int shippingFee;
+  final double? distanceKm;
   final int discount;
   final String? voucherCode;
   final bool isSubscription;
@@ -120,6 +124,7 @@ class QrisPayment {
     required this.subtotal,
     required this.tax,
     required this.shippingFee,
+    this.distanceKm,
     required this.discount,
     this.voucherCode,
     required this.isSubscription,
@@ -168,6 +173,7 @@ class QrisPayment {
       subtotal: _parseInt(json['subtotal']),
       tax: _parseInt(json['tax']),
       shippingFee: _parseInt(json['shipping_fee']),
+      distanceKm: _parseDouble(json['distance_km'] ?? json['distanceKm']),
       discount: _parseInt(json['discount']),
       voucherCode: json['voucher_code']?.toString(),
       isSubscription:
@@ -234,6 +240,16 @@ int _parseInt(dynamic value, {int fallback = 0}) {
     if (parsed != null) return parsed.round();
   }
   return fallback;
+}
+
+double? _parseDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is double) return value;
+  if (value is num) return value.toDouble();
+  if (value is String) {
+    return double.tryParse(value.trim());
+  }
+  return null;
 }
 
 DateTime? _parseDateTime(dynamic value) {

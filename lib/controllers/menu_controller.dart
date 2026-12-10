@@ -493,17 +493,40 @@ class DeliveryAddress {
     'longitude': longitude,
   };
 
+  Map<String, dynamic> toBackendPayload() => {
+    if (id.isNotEmpty && !id.startsWith('addr_')) 'id': id,
+    'label': label,
+    'recipient_name': recipientName,
+    'phone': phoneNumber,
+    'address': fullAddress,
+    'detail': deliveryNote,
+    'area': area,
+    'address_type': addressType,
+    'latitude': latitude,
+    'longitude': longitude,
+    'is_default': isDefault,
+  };
+
   factory DeliveryAddress.fromJson(Map<String, dynamic> json) {
+    final rawDefault = json['isDefault'] ?? json['is_default'];
+    final isDef =
+        rawDefault == true ||
+        rawDefault == 1 ||
+        rawDefault?.toString() == '1' ||
+        rawDefault?.toString().toLowerCase() == 'true';
     return DeliveryAddress(
       id: (json['id'] ?? '').toString(),
-      label: (json['label'] ?? 'Alamat').toString(),
-      recipientName: (json['recipientName'] ?? '').toString(),
-      phoneNumber: (json['phoneNumber'] ?? '').toString(),
+      label: (json['label'] ?? json['address_type'] ?? json['addressType'] ?? 'Alamat').toString(),
+      recipientName:
+          (json['recipientName'] ?? json['recipient_name'] ?? '').toString(),
+      phoneNumber: (json['phoneNumber'] ?? json['phone'] ?? '').toString(),
       area: (json['area'] ?? '').toString(),
-      fullAddress: (json['fullAddress'] ?? '').toString(),
-      deliveryNote: (json['deliveryNote'] ?? '').toString(),
-      addressType: (json['addressType'] ?? 'Rumah').toString(),
-      isDefault: json['isDefault'] == true,
+      fullAddress: (json['fullAddress'] ?? json['address'] ?? '').toString(),
+      deliveryNote:
+          (json['deliveryNote'] ?? json['detail'] ?? '').toString(),
+      addressType:
+          (json['addressType'] ?? json['address_type'] ?? 'Rumah').toString(),
+      isDefault: isDef,
       latitude: json['latitude'] is num
           ? (json['latitude'] as num).toDouble()
           : double.tryParse('${json['latitude']}'),
@@ -787,8 +810,16 @@ class NutriMealMenuController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Selected Catering Day (Senin s/d Jumat)
-  int _selectedCateringDayIndex = 0;
+  // Selected Catering Day (Senin s/d Jumat — otomatis mengikuti hari real-time WIB)
+  static int defaultActiveWeekdayIndex({DateTime? now}) {
+    final wib = (now ?? DateTime.now().toUtc()).add(const Duration(hours: 7));
+    if (wib.weekday >= 1 && wib.weekday <= 5) {
+      return wib.weekday - 1;
+    }
+    return 0;
+  }
+
+  int _selectedCateringDayIndex = defaultActiveWeekdayIndex();
   int get selectedCateringDayIndex => _selectedCateringDayIndex;
 
   /// Daftar jadwal katering Senin s/d Jumat (5 hari) dengan tanggal kalender REAL-TIME
@@ -1616,7 +1647,7 @@ class NutriMealMenuController extends ChangeNotifier {
     _menuVoucherDiscount = 0;
     _searchQuery = '';
     _selectedCategory = 'Semua';
-    _selectedCateringDayIndex = 0;
+    _selectedCateringDayIndex = defaultActiveWeekdayIndex();
     notifyListeners();
   }
 
@@ -1701,6 +1732,60 @@ class NutriMealMenuController extends ChangeNotifier {
       _customDeliveryAddress = null;
     }
     notifyListeners();
+  }
+
+  Future<void> syncAddressesFromBackend(
+    String? customerId, {
+    String? authToken,
+  }) async {
+    final cleanId = (customerId ?? '').trim();
+    if (cleanId.isEmpty) return;
+    try {
+      final remoteList = await ApiService.instance.fetchCustomerAddresses(
+        cleanId,
+        authToken: authToken,
+      );
+      if (remoteList.isNotEmpty) {
+        final parsed = remoteList.map(DeliveryAddress.fromJson).toList();
+        _savedAddresses
+          ..clear()
+          ..addAll(parsed);
+        _customDeliveryAddress = _savedAddresses.firstWhere(
+          (a) => a.isDefault,
+          orElse: () => _savedAddresses.first,
+        );
+        await _persistAddresses();
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<DeliveryAddress> ensureAddressHasCoordinates(
+    DeliveryAddress address, {
+    String? customerId,
+    String? authToken,
+  }) async {
+    if (address.latitude != null && address.longitude != null) {
+      return address;
+    }
+    final coords = await ApiService.instance.geocodeAddressText(
+      address.fullAddress,
+    );
+    if (coords == null) return address;
+
+    final updated = address.copyWith(
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+    );
+    updateSavedAddress(updated);
+    if (customerId != null && customerId.trim().isNotEmpty) {
+      await ApiService.instance.saveCustomerAddress(
+        customerId.trim(),
+        updated.toBackendPayload(),
+        authToken: authToken,
+      );
+    }
+    return updated;
   }
 
   Future<void> _persistAddresses() async {

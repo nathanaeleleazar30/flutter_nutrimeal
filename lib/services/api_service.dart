@@ -283,6 +283,156 @@ class ApiService {
   }
 
   // ===========================================================================
+  // 2b. CUSTOMER MULTI-ADDRESSES (/api/customers/:id/addresses) & GEOCODING
+  // ===========================================================================
+  Future<List<Map<String, dynamic>>> fetchCustomerAddresses(
+    String customerId, {
+    String? authToken,
+  }) async {
+    final cleanId = customerId.trim();
+    if (cleanId.isEmpty) return [];
+    for (final baseStr in ApiConfig.candidateCustomerUrls) {
+      try {
+        final uri = Uri.parse(
+          '$baseStr/${Uri.encodeComponent(cleanId)}/addresses',
+        );
+        final response = await http
+            .get(
+              uri,
+              headers: {
+                'Accept': 'application/json',
+                if (authToken != null && authToken.trim().isNotEmpty)
+                  'Authorization': 'Bearer ${authToken.trim()}',
+              },
+            )
+            .timeout(const Duration(seconds: 6));
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic> && decoded['data'] is List) {
+            return (decoded['data'] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          }
+          if (decoded is List) {
+            return decoded
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          }
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>?> saveCustomerAddress(
+    String customerId,
+    Map<String, dynamic> addressPayload, {
+    String? authToken,
+  }) async {
+    final cleanId = customerId.trim();
+    if (cleanId.isEmpty) return null;
+    final bodyJson = jsonEncode(addressPayload);
+    for (final baseStr in ApiConfig.candidateCustomerUrls) {
+      try {
+        final uri = Uri.parse(
+          '$baseStr/${Uri.encodeComponent(cleanId)}/addresses',
+        );
+        final response = await http
+            .post(
+              uri,
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                if (authToken != null && authToken.trim().isNotEmpty)
+                  'Authorization': 'Bearer ${authToken.trim()}',
+              },
+              body: bodyJson,
+            )
+            .timeout(const Duration(seconds: 6));
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            response.bodyBytes.isNotEmpty) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic>) {
+            if (decoded['data'] is Map) {
+              return Map<String, dynamic>.from(decoded['data'] as Map);
+            }
+            return decoded;
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<bool> deleteCustomerAddress(
+    String customerId,
+    String addressId, {
+    String? authToken,
+  }) async {
+    final cleanCustId = customerId.trim();
+    final cleanAddrId = addressId.trim();
+    if (cleanCustId.isEmpty || cleanAddrId.isEmpty) return false;
+    for (final baseStr in ApiConfig.candidateCustomerUrls) {
+      try {
+        final uri = Uri.parse(
+          '$baseStr/${Uri.encodeComponent(cleanCustId)}/addresses/${Uri.encodeComponent(cleanAddrId)}',
+        );
+        final response = await http
+            .delete(
+              uri,
+              headers: {
+                'Accept': 'application/json',
+                if (authToken != null && authToken.trim().isNotEmpty)
+                  'Authorization': 'Bearer ${authToken.trim()}',
+              },
+            )
+            .timeout(const Duration(seconds: 6));
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  Future<({double latitude, double longitude})?> geocodeAddressText(
+    String rawAddress,
+  ) async {
+    final trimmed = rawAddress.trim();
+    if (trimmed.isEmpty || trimmed.contains('Belum ada alamat')) return null;
+    final query = trimmed.toLowerCase().contains('malang')
+        ? trimmed
+        : '$trimmed, Malang, Indonesia';
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/search',
+      ).replace(
+        queryParameters: {'q': query, 'format': 'json', 'limit': '1'},
+      );
+      final response = await http
+          .get(uri, headers: {'User-Agent': 'NutriMealApp/1.0'})
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is List && decoded.isNotEmpty && decoded.first is Map) {
+          final first = decoded.first as Map;
+          final lat = double.tryParse('${first['lat']}');
+          final lon = double.tryParse('${first['lon']}');
+          if (lat != null && lon != null) {
+            return (latitude: lat, longitude: lon);
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // ===========================================================================
   // 3. ORDERS (Pesanan & Checkout)
   // ===========================================================================
   Future<CheckoutSlotsResponse> fetchCheckoutSlots({String? authToken}) async {
@@ -574,6 +724,23 @@ class ApiService {
     final res = await _post(ApiConfig.candidateChatMessagesUrls, body);
     if (res != null && res['data'] is Map<String, dynamic>) {
       return res['data'] as Map<String, dynamic>;
+    }
+    return null;
+  }
+
+  Future<bool?> fetchAdminPresence() async {
+    final res = await _get(ApiConfig.candidateChatAdminPresenceUrls);
+    if (res == null) return null;
+    final dynamic raw =
+        (res['data'] is Map ? res['data']['admin_online'] : null) ??
+        res['admin_online'] ??
+        res['online'];
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    if (raw != null) {
+      final s = raw.toString().trim().toLowerCase();
+      if (s == 'true' || s == '1' || s == 'online') return true;
+      if (s == 'false' || s == '0' || s == 'offline') return false;
     }
     return null;
   }

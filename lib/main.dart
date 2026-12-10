@@ -23,6 +23,7 @@ import 'screens/voucher_promo_screen.dart';
 import 'screens/profile_detail_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/register_screen.dart';
+import 'screens/riwayat_pesanan_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/verify_email_screen.dart';
 import 'services/notification_service.dart';
@@ -104,6 +105,7 @@ class NutriMealApp extends StatelessWidget {
         '/profile': (context) => const ProfileScreen(),
         '/profile-detail': (context) => const ProfileDetailScreen(),
         '/notifikasi': (context) => const NotifikasiScreen(),
+        '/riwayat-pesanan': (context) => const RiwayatPesananScreen(),
         '/bantuan': (context) => const BantuanFaqScreen(),
         '/langganan-saya': (context) => const LanggananSayaScreen(),
         '/langganan-katalog': (context) => const LanggananKatalogScreen(),

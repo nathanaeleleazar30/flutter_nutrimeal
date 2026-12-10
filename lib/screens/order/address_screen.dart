@@ -11,6 +11,7 @@ import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/center_feedback_toast.dart';
+import '../../services/api_service.dart';
 import 'location_picker_screen.dart';
 
 enum AddressFormMode { add, edit }
@@ -45,6 +46,10 @@ class _AddressScreenState extends State<AddressScreen> {
           fallbackPhone: auth.customerPhone,
         );
       }
+      await controller.syncAddressesFromBackend(
+        auth.customerId,
+        authToken: auth.authToken,
+      );
       if (!mounted) return;
       setState(() {
         _selectedAddressId = controller.deliveryAddress.id.isNotEmpty
@@ -56,7 +61,7 @@ class _AddressScreenState extends State<AddressScreen> {
     });
   }
 
-  void _confirmSelection(NutriMealMenuController controller) {
+  Future<void> _confirmSelection(NutriMealMenuController controller) async {
     final list = controller.savedAddresses;
     if (list.isEmpty) {
       CenterFeedbackToast.showInfo(
@@ -66,18 +71,35 @@ class _AddressScreenState extends State<AddressScreen> {
       return;
     }
 
-    final chosen = list.firstWhere(
+    var chosen = list.firstWhere(
       (a) => a.id == _selectedAddressId,
       orElse: () => list.first,
     );
 
+    final auth = context.read<AuthController>();
+    chosen = await controller.ensureAddressHasCoordinates(
+      chosen,
+      customerId: auth.customerId,
+      authToken: auth.authToken,
+    );
+    chosen = chosen.copyWith(isDefault: true);
+    controller.updateSavedAddress(chosen);
     controller.selectDeliveryAddress(chosen);
 
-    final auth = context.read<AuthController>();
-    if (auth.isLoggedIn && chosen.fullAddress.isNotEmpty) {
-      auth.updateCustomerProfile(address: chosen.fullAddress);
+    if (auth.isLoggedIn &&
+        auth.customerId != null &&
+        auth.customerId!.trim().isNotEmpty) {
+      await ApiService.instance.saveCustomerAddress(
+        auth.customerId!.trim(),
+        chosen.toBackendPayload(),
+        authToken: auth.authToken,
+      );
+      if (chosen.fullAddress.isNotEmpty) {
+        await auth.updateCustomerProfile(address: chosen.fullAddress);
+      }
     }
 
+    if (!mounted) return;
     CenterFeedbackToast.showSuccess(
       context,
       message:
@@ -529,6 +551,74 @@ class _AddressScreenState extends State<AddressScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 30),
+              child: (address.latitude != null && address.longitude != null)
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.pin_drop_rounded,
+                            size: 12,
+                            color: Color(0xFF0F8A50),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Titik Peta Terpasang',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF0F8A50),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : GestureDetector(
+                      onTap: onEdit,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.add_location_alt_outlined,
+                              size: 13,
+                              color: Color(0xFFB45309),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Tentukan Titik Peta',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFFB45309),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
 
             // Delivery Note
             if (address.deliveryNote.trim().isNotEmpty) ...[
@@ -844,16 +934,17 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     super.dispose();
   }
 
-  void _saveAddress() {
+  Future<void> _saveAddress() async {
     if (_formKey.currentState?.validate() ?? false) {
       final controller = context.read<NutriMealMenuController>();
+      final auth = context.read<AuthController>();
       final isEdit = widget.mode == AddressFormMode.edit;
 
       final addressId = isEdit && widget.address != null
           ? widget.address!.id
           : 'addr_${DateTime.now().millisecondsSinceEpoch}';
 
-      final saved = DeliveryAddress(
+      var saved = DeliveryAddress(
         id: addressId,
         label:
             '$_selectedCategory (${_nameController.text.trim().split(' ').first})',
@@ -868,10 +959,19 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         longitude: _selectedLng,
       );
 
+      if (saved.latitude == null || saved.longitude == null) {
+        saved = await controller.ensureAddressHasCoordinates(
+          saved,
+          customerId: auth.customerId,
+          authToken: auth.authToken,
+        );
+      }
+
       if (isEdit) {
         controller.updateSavedAddress(saved);
       } else {
         if (controller.savedAddresses.length >= 5) {
+          if (!mounted) return;
           CenterFeedbackToast.showError(
             context,
             message: 'Maksimal 5 alamat pengiriman telah tercapai.',
@@ -881,15 +981,34 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         controller.addSavedAddress(saved);
       }
 
-      // Sinkronkan ke profil customer backend MySQL
+      // Sinkronkan multi-alamat ke backend /api/customers/:id/addresses & profil
       try {
-        final auth = context.read<AuthController>();
-        auth.updateCustomerProfile(
-          phone: _phoneController.text.trim(),
-          address: _coordinatesController.text.trim(),
-        );
+        final custId = auth.customerId?.trim() ?? '';
+        if (custId.isNotEmpty) {
+          final remoteSaved = await ApiService.instance.saveCustomerAddress(
+            custId,
+            saved.toBackendPayload(),
+            authToken: auth.authToken,
+          );
+          if (remoteSaved != null && remoteSaved['id'] != null) {
+            final serverId = remoteSaved['id'].toString();
+            if (serverId.isNotEmpty && serverId != saved.id) {
+              controller.removeSavedAddress(saved.id);
+              controller.addSavedAddress(
+                DeliveryAddress.fromJson(remoteSaved),
+              );
+            }
+          }
+          if (saved.isDefault) {
+            await auth.updateCustomerProfile(
+              phone: _phoneController.text.trim(),
+              address: _coordinatesController.text.trim(),
+            );
+          }
+        }
       } catch (_) {}
 
+      if (!mounted) return;
       CenterFeedbackToast.showSuccess(
         context,
         message: isEdit
@@ -942,12 +1061,23 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                context.read<NutriMealMenuController>().removeSavedAddress(
-                  addr.id,
-                );
+              onPressed: () async {
+                final nav = Navigator.of(context);
+                final auth = context.read<AuthController>();
+                final menu = context.read<NutriMealMenuController>();
                 Navigator.pop(ctx);
-                Navigator.pop(context);
+                menu.removeSavedAddress(addr.id);
+                if (auth.customerId != null &&
+                    auth.customerId!.trim().isNotEmpty &&
+                    !addr.id.startsWith('addr_')) {
+                  await ApiService.instance.deleteCustomerAddress(
+                    auth.customerId!.trim(),
+                    addr.id,
+                    authToken: auth.authToken,
+                  );
+                }
+                if (!mounted) return;
+                nav.pop();
                 CenterFeedbackToast.showSuccess(
                   context,
                   message: 'Alamat berhasil dihapus.',
