@@ -374,41 +374,6 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
                           title: 'Waktu Pengiriman',
                           subtitle: currentItem.deliverySessionDetail,
                         ),
-                        if (!canOrderNow) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBEB),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: const Color(0xFFFDE68A),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.schedule_rounded,
-                                  size: 18,
-                                  color: Color(0xFFB45309),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Menu belum masuk jam pesan saat ini. Tersedia: ${currentItem.nextAvailableDisplay}',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF92400E),
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                         const SizedBox(height: 24),
                       ],
                     ),

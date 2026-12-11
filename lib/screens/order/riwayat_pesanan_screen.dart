@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../services/api_service.dart';
 import '../../services/notification_service.dart';
+import 'order_detail_screen.dart';
 
 class RiwayatPesananScreen extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> Function(String customerId)?
@@ -26,6 +27,8 @@ class RiwayatPesananScreen extends StatefulWidget {
 class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     with WidgetsBindingObserver {
   bool _isLoading = true;
+  int _selectedFilterIndex =
+      0; // 0: Semua, 1: Diproses, 2: Dikirim, 3: Selesai, 4: Langganan
   String? _errorMessage;
   List<Map<String, dynamic>> _orders = [];
   StreamSubscription<Map<String, dynamic>>? _fcmPushSub;
@@ -209,13 +212,34 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     return 'Pesanan Catering NutriMeal';
   }
 
+  List<Map<String, dynamic>> get _filteredOrders {
+    if (_selectedFilterIndex == 0) return _orders;
+    if (_selectedFilterIndex == 4) {
+      return _orders.where((o) => isSubscriptionOrder(o)).toList();
+    }
+    return _orders.where((o) {
+      if (isSubscriptionOrder(o)) return false;
+      final label = _statusStyle(o).label.toLowerCase();
+      if (_selectedFilterIndex == 1) {
+        return label.contains('diproses') ||
+            label.contains('lunas') ||
+            label.contains('menunggu');
+      }
+      if (_selectedFilterIndex == 2) return label.contains('dikirim');
+      if (_selectedFilterIndex == 3) return label.contains('selesai');
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final visibleOrders = _filteredOrders;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: Column(
         children: [
           _buildHeader(),
+          if (!_isLoading && _orders.isNotEmpty) _buildFilterBar(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _loadOrders,
@@ -226,15 +250,18 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                         color: Color(0xFF15803D),
                       ),
                     )
-                  : _orders.isEmpty
-                  ? _buildEmptyState()
+                  : visibleOrders.isEmpty
+                  ? _buildEmptyState(
+                      hasActiveFilter:
+                          _orders.isNotEmpty && _selectedFilterIndex != 0,
+                    )
                   : ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                      itemCount: _orders.length,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                      itemCount: visibleOrders.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) =>
-                          _buildOrderCard(_orders[index]),
+                          _buildOrderCard(visibleOrders[index]),
                     ),
             ),
           ),
@@ -243,79 +270,108 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildFilterBar() {
+    const labels = ['Semua', 'Diproses', 'Dikirim', 'Selesai', 'Langganan'];
     return Container(
+      width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFA2D8B0), Color(0xFFBFE7C9)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-          child: Row(
-            children: [
-              Material(
-                color: Colors.white,
-                shape: const CircleBorder(),
-                elevation: 1,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.pop(context),
-                  child: const SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Icon(
-                      Icons.chevron_left_rounded,
-                      color: AppColors.textDark,
-                      size: 26,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: List.generate(labels.length, (idx) {
+            final isSelected = _selectedFilterIndex == idx;
+            return Padding(
+              padding: EdgeInsets.only(right: idx == labels.length - 1 ? 0 : 8),
+              child: GestureDetector(
+                onTap: () => setState(() => _selectedFilterIndex = idx),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? const Color(0xFF0F5132)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    labels[idx],
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isSelected
+                          ? Colors.white
+                          : const Color(0xFF475569),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Riwayat Pesanan',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                    Text(
-                      'Daftar pesanan & status pengantaran',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF334155),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: _loadOrders,
-                tooltip: 'Muat ulang',
-                icon: const Icon(
-                  Icons.refresh_rounded,
-                  color: AppColors.textDark,
-                ),
-              ),
-            ],
-          ),
+            );
+          }),
         ),
       ),
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildHeader() {
+    return Container(
+      padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top + 8,
+        left: 16,
+        right: 16,
+        bottom: 12,
+      ),
+      decoration: const BoxDecoration(color: Color(0xFFC3E7C4)),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.maybePop(context),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 15,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              'Riwayat Pesanan',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+          const SizedBox(width: 36),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({bool hasActiveFilter = false}) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(32),
@@ -336,7 +392,9 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         ),
         const SizedBox(height: 16),
         Text(
-          _errorMessage ?? 'Belum ada riwayat pesanan',
+          hasActiveFilter
+              ? 'Belum ada transaksi di kategori ini'
+              : (_errorMessage ?? 'Belum ada riwayat pesanan'),
           textAlign: TextAlign.center,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 15,
@@ -359,6 +417,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   }
 
   Widget _buildOrderCard(Map<String, dynamic> order) {
+    final isSubscription = isSubscriptionOrder(order);
     final code =
         (order['order_code'] ??
                 order['order_number'] ??
@@ -381,120 +440,191 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         order['amount'] ??
         0;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => OrderDetailScreen(order: order)),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isSubscription ? const Color(0xFFF0FDF4) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSubscription
+                  ? const Color(0xFFBBF7D0)
+                  : const Color(0xFFE2E8F0),
+            ),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  code,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textDark,
+              // Type Kicker & Status Row
+              Row(
+                children: [
+                  Icon(
+                    isSubscription
+                        ? Icons.calendar_month_rounded
+                        : Icons.lunch_dining_rounded,
+                    size: 14,
+                    color: isSubscription
+                        ? const Color(0xFF0F5132)
+                        : const Color(0xFF64748B),
                   ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: statusStyle.bg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  statusStyle.label,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: statusStyle.fg,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _formatDate(order['created_at']),
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11.5,
-              color: const Color(0xFF94A3B8),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const Divider(height: 20, color: Color(0xFFF1F5F9)),
-          Text(
-            itemsSummary,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF334155),
-              height: 1.4,
-            ),
-          ),
-          if (schedule.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(
-                  Icons.schedule_rounded,
-                  size: 14,
-                  color: Color(0xFF16A34A),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    schedule,
+                  const SizedBox(width: 5),
+                  Text(
+                    isSubscription ? 'LANGGANAN' : 'PESANAN MENU',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF475569),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: isSubscription
+                          ? const Color(0xFF0F5132)
+                          : const Color(0xFF64748B),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Total Pembayaran',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusStyle.bg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      statusStyle.label,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: statusStyle.fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      code,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _formatDate(order['created_at']),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: const Color(0xFF64748B),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              Divider(
+                height: 20,
+                color: isSubscription
+                    ? const Color(0xFFDCFCE7)
+                    : const Color(0xFFF1F5F9),
               ),
               Text(
-                _formatRupiah(total),
+                itemsSummary,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF15803D),
+                  fontSize: isSubscription ? 14 : 13,
+                  fontWeight:
+                      isSubscription ? FontWeight.w800 : FontWeight.w600,
+                  color: AppColors.textDark,
+                  height: 1.4,
                 ),
+              ),
+              if (schedule.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      isSubscription
+                          ? Icons.event_repeat_rounded
+                          : Icons.schedule_rounded,
+                      size: 14,
+                      color: const Color(0xFF0F8A50),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        schedule,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF475569),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              Divider(
+                height: 22,
+                color: isSubscription
+                    ? const Color(0xFFDCFCE7)
+                    : const Color(0xFFF1F5F9),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        isSubscription ? 'Total Paket' : 'Total Pembayaran',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatRupiah(total),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F8A50),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Text(
+                        'Detail',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 17,
+                        color: Color(0xFF64748B),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

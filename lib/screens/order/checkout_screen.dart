@@ -1838,7 +1838,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                                   );
                                 }
                               },
-                        icon: const Icon(Icons.flash_on_rounded, size: 16),
+                        icon: const Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 16,
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0F8A50),
                           foregroundColor: Colors.white,

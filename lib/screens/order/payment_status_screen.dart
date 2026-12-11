@@ -101,7 +101,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
           ],
         ),
         content: Text(
-          'Pesanan Anda sedang diproses. Anda dapat melihat status dan detail pesanan di menu Notifikasi.',
+          'Pesanan Anda sedang diproses. Anda dapat melihat status dan detail pesanan di Riwayat Pesanan.',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 13,
             color: const Color(0xFF475569),
@@ -122,7 +122,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(dialogCtx);
-              Navigator.of(context).pushNamed('/notifikasi');
+              Navigator.of(context).pushNamed('/riwayat-pesanan');
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0F8A50),
@@ -132,7 +132,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
               ),
             ),
             child: Text(
-              'Lihat di Notifikasi',
+              'Lihat Riwayat Pesanan',
               style: GoogleFonts.plusJakartaSans(
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -711,7 +711,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Button 1 (Primary Action): Lihat di Notifikasi / Lihat Jadwal Katering
+          // Button 1 (Primary Action): Lihat Riwayat Pesanan / Lihat Jadwal Katering
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -728,20 +728,20 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                     (route) => false,
                   );
                 } else {
-                  Navigator.of(context).pushNamed('/notifikasi');
+                  Navigator.of(context).pushNamed('/riwayat-pesanan');
                 }
               },
               icon: Icon(
                 resolvedIsSubscription
                     ? Icons.calendar_month_rounded
-                    : Icons.notifications_active_rounded,
+                    : Icons.receipt_long_rounded,
                 color: Colors.white,
                 size: 20,
               ),
               label: Text(
                 resolvedIsSubscription
                     ? 'Lihat Jadwal Katering Saya'
-                    : 'Lihat di Notifikasi',
+                    : 'Lihat Riwayat Pesanan',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,

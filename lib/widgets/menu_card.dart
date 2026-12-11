@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/menu_controller.dart';
 import '../core/constants/app_colors.dart';
+import '../core/utils/formatters.dart';
 import 'nutri_meal_image.dart';
 
 class MenuCard extends StatelessWidget {
@@ -10,42 +11,25 @@ class MenuCard extends StatelessWidget {
 
   const MenuCard({super.key, required this.item, this.onTap});
 
-  String _formatPrice(int price) {
-    // Format number to Indonesian Rupiah representation: Rp30.000
-    final buffer = StringBuffer();
-    final str = price.toString();
-    int count = 0;
-    for (int i = str.length - 1; i >= 0; i--) {
-      buffer.write(str[i]);
-      count++;
-      if (count % 3 == 0 && i != 0) {
-        buffer.write('.');
-      }
-    }
-    return 'Rp${buffer.toString().split('').reversed.join('')}';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final subtitleText = item.canOrderNow
+        ? '${item.deliverySessionLabel}  ·  ${item.calories} kkal'
+        : 'Tersedia ${item.nextAvailableDisplay}';
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Food Image
+            // Clean Unobstructed Food Image
             AspectRatio(
               aspectRatio: 1.35,
               child: Stack(
@@ -58,7 +42,7 @@ class MenuCard extends StatelessWidget {
                             BlendMode.multiply,
                           )
                         : ColorFilter.mode(
-                            Colors.black.withValues(alpha: 0.28),
+                            Colors.black.withValues(alpha: 0.25),
                             BlendMode.darken,
                           ),
                     child: NutriMealImage(
@@ -77,8 +61,8 @@ class MenuCard extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(8),
+                          color: Colors.black.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           'Belum Tersedia',
@@ -94,135 +78,46 @@ class MenuCard extends StatelessWidget {
               ),
             ),
 
-            // Card Details
+            // Editorial Card Details (No Pill Spam / Leaf Clutter)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Title
-                    Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-
-                    // Delivery Session or Next Available Badge
-                    if (item.canOrderNow)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: item.isDinnerDelivery
-                              ? const Color(0xFFEEF2FF)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              item.isDinnerDelivery
-                                  ? Icons.nightlight_round
-                                  : Icons.wb_sunny_rounded,
-                              size: 11,
-                              color: item.isDinnerDelivery
-                                  ? const Color(0xFF4338CA)
-                                  : const Color(0xFFB45309),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                item.deliverySessionLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: item.isDinnerDelivery
-                                      ? const Color(0xFF4338CA)
-                                      : const Color(0xFFB45309),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.schedule_rounded,
-                              size: 11,
-                              color: Color(0xFF475569),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                item.nextAvailableDisplay,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF475569),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    // Calories Row
-                    Row(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.energy_savings_leaf_rounded,
-                          size: 13,
-                          color: AppColors.primaryGreen,
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark,
+                          ),
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            '${item.calories} kcal',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitleText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF64748B),
                           ),
                         ),
                       ],
                     ),
-
-                    // Price
                     Text(
-                      _formatPrice(item.price),
+                      formatRupiah(item.price, withSpace: true),
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primaryGreenHover,
+                        color: const Color(0xFF0F5132),
                       ),
                     ),
                   ],

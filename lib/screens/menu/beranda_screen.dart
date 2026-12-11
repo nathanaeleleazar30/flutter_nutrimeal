@@ -52,6 +52,9 @@ class _BerandaScreenState extends State<BerandaScreen>
       final menu = context.read<NutriMealMenuController>();
       menu.refreshActivePendingPayment(auth.authToken);
       menu.refreshUnreadNotificationCount(auth.customerId);
+      if ((auth.customerId ?? '').trim().isNotEmpty) {
+        menu.refreshActiveSubscription(auth.customerId);
+      }
     });
   }
 
@@ -67,6 +70,9 @@ class _BerandaScreenState extends State<BerandaScreen>
     final menu = context.read<NutriMealMenuController>();
     menu.refreshUnreadNotificationCount(auth.customerId);
     menu.refreshActivePendingPayment(auth.authToken);
+    if ((auth.customerId ?? '').trim().isNotEmpty) {
+      menu.refreshActiveSubscription(auth.customerId);
+    }
   }
 
   @override
@@ -84,6 +90,8 @@ class _BerandaScreenState extends State<BerandaScreen>
       menuController.fetchMenusFromApi(),
       menuController.refreshActivePendingPayment(auth.authToken),
       menuController.refreshUnreadNotificationCount(auth.customerId),
+      if ((auth.customerId ?? '').trim().isNotEmpty)
+        menuController.refreshActiveSubscription(auth.customerId),
     ]);
   }
 
@@ -205,35 +213,35 @@ class _BerandaScreenState extends State<BerandaScreen>
                               title: 'Ikan',
                               imageUrl:
                                   'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?q=80&w=300&auto=format&fit=crop',
-                              fallbackEmoji: '🐟',
+                              fallbackIcon: Icons.set_meal_rounded,
                             ),
                             _buildCategoryItem(
                               context,
                               title: 'Ayam',
                               imageUrl:
                                   'https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?q=80&w=300&auto=format&fit=crop',
-                              fallbackEmoji: '🍗',
+                              fallbackIcon: Icons.kebab_dining_rounded,
                             ),
                             _buildCategoryItem(
                               context,
                               title: 'Daging',
                               imageUrl:
                                   'https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=300&auto=format&fit=crop',
-                              fallbackEmoji: '🥩',
+                              fallbackIcon: Icons.lunch_dining_rounded,
                             ),
                             _buildCategoryItem(
                               context,
                               title: 'Seafood',
                               imageUrl:
                                   'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?q=80&w=300&auto=format&fit=crop',
-                              fallbackEmoji: '🦐',
+                              fallbackIcon: Icons.ramen_dining_rounded,
                             ),
                             _buildCategoryItem(
                               context,
                               title: 'Roti',
                               imageUrl:
                                   'https://images.unsplash.com/photo-1525351484163-7529414344d8?q=80&w=300&auto=format&fit=crop',
-                              fallbackEmoji: '🥖',
+                              fallbackIcon: Icons.bakery_dining_rounded,
                             ),
                           ],
                         ),
@@ -249,157 +257,8 @@ class _BerandaScreenState extends State<BerandaScreen>
                         const SizedBox(height: 14),
                       ],
 
-                      // Subscription Banner Card (Langganan Katering Sehat)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: GestureDetector(
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pushNamed('/langganan-katalog'),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 16,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0xFF15803D), Color(0xFF166534)],
-                              ),
-                              borderRadius: BorderRadius.circular(22),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(
-                                    0xFF15803D,
-                                  ).withValues(alpha: 0.24),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      // Discount Pill Tag
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 9,
-                                          vertical: 3.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.16,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            20,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'HEMAT S.D 25%',
-                                          style:
-                                              GoogleFonts.plusJakartaSans(
-                                                fontSize: 9.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: const Color(
-                                                  0xFFFEF08A,
-                                                ),
-                                                letterSpacing: 0.3,
-                                              ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-
-                                      // Main Title
-                                      Text(
-                                        'Langganan Katering Sehat',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-
-                                      // Price subtitle
-                                      RichText(
-                                        text: TextSpan(
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 10.5,
-                                            color: const Color(0xFFDCFCE7),
-                                          ),
-                                          children: [
-                                            const TextSpan(text: 'Mulai '),
-                                            TextSpan(
-                                              text: 'Rp28.000',
-                                              style:
-                                                  GoogleFonts.plusJakartaSans(
-                                                    fontWeight: FontWeight.w800,
-                                                    color: const Color(
-                                                      0xFFFDE047,
-                                                    ),
-                                                  ),
-                                            ),
-                                            const TextSpan(
-                                              text:
-                                                  ' /porsi · Bebas Pilih\nPaket',
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-
-                                // Crisp White Action Pill Button
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 9,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.1,
-                                        ),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'Langganan',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF15803D),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Icon(
-                                        Icons.arrow_forward_rounded,
-                                        size: 14,
-                                        color: Color(0xFF15803D),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                      // Subscription Banner Card (Dinamis: status langganan aktif vs promo katalog)
+                      _buildSubscriptionBannerCard(context, menuController),
                       const SizedBox(height: 18),
                     ],
                   ),
@@ -483,20 +342,9 @@ class _BerandaScreenState extends State<BerandaScreen>
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color(0xFF16A34A)
+                                        ? const Color(0xFF0F5132)
                                         : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(14),
-                                    boxShadow: isSelected
-                                        ? [
-                                            BoxShadow(
-                                              color: const Color(
-                                                0xFF16A34A,
-                                              ).withValues(alpha: 0.25),
-                                              blurRadius: 6,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ]
-                                        : null,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
@@ -577,8 +425,27 @@ class _BerandaScreenState extends State<BerandaScreen>
                             );
                           }
 
+                          final lunchList = currentDay.meals
+                              .where((m) => m.slotType == 'Makan Siang')
+                              .toList();
+                          final dinnerList = currentDay.meals
+                              .where((m) => m.slotType == 'Makan Malam')
+                              .toList();
+                          final previewMeals = <ScheduledMeal>[
+                            if (lunchList.isNotEmpty) lunchList.first,
+                            if (dinnerList.isNotEmpty) dinnerList.first,
+                          ];
+                          if (previewMeals.length < 2) {
+                            for (final m in currentDay.meals) {
+                              if (!previewMeals.contains(m)) {
+                                previewMeals.add(m);
+                              }
+                              if (previewMeals.length >= 2) break;
+                            }
+                          }
+
                           return Column(
-                            children: currentDay.meals.take(2).map((meal) {
+                            children: previewMeals.map((meal) {
                               final isLunch = meal.slotType == 'Makan Siang';
 
                               return GestureDetector(
@@ -642,35 +509,35 @@ class _BerandaScreenState extends State<BerandaScreen>
                                                         horizontal: 7,
                                                         vertical: 2.5,
                                                       ),
-                                                  decoration: BoxDecoration(
-                                                    color: isLunch
-                                                        ? const Color(
-                                                            0xFFDCFCE7,
-                                                          )
-                                                        : const Color(
-                                                            0xFFEEF2FF,
+                                                    decoration: BoxDecoration(
+                                                      color: isLunch
+                                                          ? const Color(
+                                                              0xFFDCFCE7,
+                                                            )
+                                                          : const Color(
+                                                              0xFFF1F5F9,
+                                                            ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            6,
                                                           ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                  ),
-                                                  child: Text(
-                                                    meal.slotType,
-                                                    style:
-                                                        GoogleFonts.plusJakartaSans(
-                                                          fontSize: 10,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          color: isLunch
-                                                              ? const Color(
-                                                                  0xFF16A34A,
-                                                                )
-                                                              : const Color(
-                                                                  0xFF4F46E5,
-                                                                ),
-                                                        ),
-                                                  ),
+                                                    ),
+                                                    child: Text(
+                                                      meal.slotType,
+                                                      style:
+                                                          GoogleFonts.plusJakartaSans(
+                                                            fontSize: 10,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: isLunch
+                                                                ? const Color(
+                                                                    0xFF16A34A,
+                                                                  )
+                                                                : const Color(
+                                                                    0xFF334155,
+                                                                  ),
+                                                          ),
+                                                    ),
                                                 ),
                                                 const SizedBox(width: 6),
                                                 Text(
@@ -1004,7 +871,7 @@ class _BerandaScreenState extends State<BerandaScreen>
     BuildContext context, {
     required String title,
     required String imageUrl,
-    required String fallbackEmoji,
+    required IconData fallbackIcon,
   }) {
     return GestureDetector(
       onTap: () {
@@ -1019,20 +886,14 @@ class _BerandaScreenState extends State<BerandaScreen>
             width: 54,
             height: 54,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
             clipBehavior: Clip.antiAlias,
             child: NutriMealImage(
               imageUrl: imageUrl,
               fit: BoxFit.cover,
-              fallbackIcon: Icons.restaurant_rounded,
+              fallbackIcon: fallbackIcon,
             ),
           ),
           const SizedBox(height: 6),
@@ -1045,6 +906,168 @@ class _BerandaScreenState extends State<BerandaScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionBannerCard(
+    BuildContext context,
+    NutriMealMenuController menuController,
+  ) {
+    final activeSub = menuController.activeSubscription;
+    final hasSub = activeSub != null;
+    final isPaused = (activeSub?['status'] ?? '').toString() == 'Dijeda';
+    final pkgName =
+        (activeSub?['package_name'] ?? 'Paket Langganan').toString();
+
+    final slot = (activeSub?['meal_slot'] ?? 'Siang & Malam').toString();
+    final totalDays = int.tryParse('${activeSub?['total_days']}') ?? 30;
+    final daysRemaining = int.tryParse('${activeSub?['days_remaining']}') ?? 0;
+    final mealsPerDay =
+        (slot.toLowerCase().contains('siang') &&
+            slot.toLowerCase().contains('malam'))
+        ? 2
+        : 1;
+    final totalPortions =
+        int.tryParse(
+          '${activeSub?['total_portions'] ?? activeSub?['portions_total'] ?? ''}',
+        ) ??
+        (totalDays * mealsPerDay);
+    final remainingPortions =
+        int.tryParse(
+          '${activeSub?['remaining_portions'] ?? activeSub?['portions_remaining'] ?? ''}',
+        ) ??
+        (daysRemaining * mealsPerDay).clamp(0, totalPortions);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GestureDetector(
+        onTap: () {
+          final targetRoute = hasSub ? '/langganan-saya' : '/langganan-katalog';
+          Navigator.of(context).pushNamed(targetRoute).then((_) {
+            if (!context.mounted) return;
+            final auth = context.read<AuthController>();
+            context.read<NutriMealMenuController>().refreshActiveSubscription(
+              auth.customerId,
+            );
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F3D2E),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasSub
+                          ? (isPaused
+                                ? 'LANGGANAN DIJEDA'
+                                : 'LANGGANAN AKTIF')
+                          : 'HEMAT S.D 25%',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: hasSub
+                            ? (isPaused
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFFA7F3D0))
+                            : const Color(0xFFFDE047),
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      hasSub ? pkgName : 'Langganan Katering Sehat',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    if (hasSub)
+                      Text(
+                        isPaused
+                            ? 'Sisa $remainingPortions/$totalPortions porsi · Ketuk untuk lanjutkan'
+                            : 'Sisa $remainingPortions/$totalPortions porsi · $daysRemaining hari tersisa',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: const Color(0xFFDCFCE7),
+                        ),
+                      )
+                    else
+                      RichText(
+                        text: TextSpan(
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            color: const Color(0xFFDCFCE7),
+                          ),
+                          children: [
+                            const TextSpan(text: 'Mulai '),
+                            TextSpan(
+                              text: 'Rp28.000',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFFFDE047),
+                              ),
+                            ),
+                            const TextSpan(
+                              text: ' /porsi · Bebas Pilih\nPaket',
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      hasSub ? 'Kelola' : 'Langganan',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 14,
+                      color: Color(0xFF15803D),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

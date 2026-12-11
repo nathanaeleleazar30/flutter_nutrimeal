@@ -209,6 +209,27 @@ class PreferencesService {
     );
   }
 
+  Future<List<String>> getNotifiedCompletedOrdersForAccount(
+    String accountKey,
+  ) async {
+    final prefs = await _safePrefs;
+    return prefs.getStringList(
+          'notified_completed_orders_${_accountSuffix(accountKey)}',
+        ) ??
+        [];
+  }
+
+  Future<void> saveNotifiedCompletedOrdersForAccount(
+    String accountKey,
+    List<String> orderCodes,
+  ) async {
+    final prefs = await _safePrefs;
+    await prefs.setStringList(
+      'notified_completed_orders_${_accountSuffix(accountKey)}',
+      orderCodes,
+    );
+  }
+
   Future<void> saveMealAvailabilityMap(
     Map<String, Map<String, dynamic>> availabilityById,
   ) async {

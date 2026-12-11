@@ -103,6 +103,11 @@ List<DaySchedule> buildRealtimeCateringSchedules({
           ),
         );
       }
+      scheduledMeals.sort((a, b) {
+        final aRank = a.slotType == 'Makan Siang' ? 0 : 1;
+        final bRank = b.slotType == 'Makan Siang' ? 0 : 1;
+        return aRank.compareTo(bRank);
+      });
     }
 
     return DaySchedule(

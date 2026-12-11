@@ -24,6 +24,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
   bool _isLoading = true;
   List<Map<String, dynamic>> _notifications = [];
   StreamSubscription<Map<String, dynamic>>? _fcmPushSub;
+  Timer? _pollTimer;
+  bool _isSyncing = false;
 
   @override
   void initState() {
@@ -39,69 +41,96 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
       _,
     ) {
       if (mounted) {
-        _loadNotifications();
+        _loadNotifications(silent: true);
       }
     });
     if (widget.initialNotifications == null) {
+      _startPolling();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _loadNotifications();
       });
     }
   }
 
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _loadNotifications(silent: true),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      _loadNotifications();
+      if (widget.initialNotifications == null) {
+        _startPolling();
+        _loadNotifications(silent: true);
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _pollTimer?.cancel();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
     _fcmPushSub?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadNotifications() async {
+  Future<void> _loadNotifications({bool silent = false}) async {
+    if (_isSyncing) return;
+    _isSyncing = true;
     final auth = context.read<AuthController>();
     final menuController = context.read<NutriMealMenuController>();
     final customerId = auth.customerId;
-    setState(() => _isLoading = true);
-
-    await menuController.syncNewVoucherNotifications(customerId);
-
-    List<Map<String, dynamic>> remoteList = [];
-    try {
-      remoteList = await ApiService.instance.fetchNotifications(
-        customerId ?? '',
-      );
-    } catch (_) {}
-
-    List<Map<String, dynamic>> savedList = [];
-    try {
-      savedList = await NotificationService.instance.getSavedNotifications(
-        customerId,
-      );
-    } catch (_) {}
-    final merged = <Map<String, dynamic>>[];
-    final seenIds = <String>{};
-    for (final item in [...savedList, ...remoteList]) {
-      final key =
-          '${item['id'] ?? ''}_${item['order_id'] ?? ''}_${item['title'] ?? ''}';
-      if (seenIds.add(key)) {
-        merged.add(Map<String, dynamic>.from(item));
-      }
+    if (!silent && mounted) {
+      setState(() => _isLoading = true);
     }
 
-    if (mounted) {
-      setState(() {
-        _notifications = merged;
-        _isLoading = false;
-      });
-      context.read<NutriMealMenuController>().setUnreadNotificationCount(
-        _unreadCount,
-      );
+    try {
+      await Future.wait([
+        menuController.syncNewVoucherNotifications(customerId),
+        menuController.syncCompletedOrderNotifications(customerId),
+      ]);
+
+      List<Map<String, dynamic>> remoteList = [];
+      try {
+        remoteList = await ApiService.instance.fetchNotifications(
+          customerId ?? '',
+        );
+      } catch (_) {}
+
+      List<Map<String, dynamic>> savedList = [];
+      try {
+        savedList = await NotificationService.instance.getSavedNotifications(
+          customerId,
+        );
+      } catch (_) {}
+      final merged = <Map<String, dynamic>>[];
+      final seenIds = <String>{};
+      for (final item in [...savedList, ...remoteList]) {
+        final key =
+            '${item['id'] ?? ''}_${item['order_id'] ?? ''}_${item['title'] ?? ''}';
+        if (seenIds.add(key)) {
+          merged.add(Map<String, dynamic>.from(item));
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _notifications = merged;
+          _isLoading = false;
+        });
+        context.read<NutriMealMenuController>().setUnreadNotificationCount(
+          _unreadCount,
+        );
+      }
+    } finally {
+      _isSyncing = false;
     }
   }
 
@@ -438,19 +467,33 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
   Widget _buildNotificationCard(Map<String, dynamic> item) {
     final isUnread = item['is_read'] != true && item['is_read'] != 1;
     final type = (item['type'] ?? 'general').toString().toLowerCase();
+    final statusStr = (item['status'] ?? '').toString().toLowerCase();
+    final titleBodyLower =
+        '${item['title'] ?? ''} ${item['body'] ?? ''}'.toLowerCase();
+    final isOrderArrived =
+        statusStr.contains('selesai') ||
+        statusStr.contains('completed') ||
+        statusStr.contains('delivered') ||
+        titleBodyLower.contains('selesai') ||
+        titleBodyLower.contains('sampai') ||
+        titleBodyLower.contains('tiba');
 
     IconData iconData = Icons.notifications_rounded;
     Color iconBg = const Color(0xFFDCFCE7);
     Color iconColor = const Color(0xFF166534);
 
     if (type == 'order' || type == 'pesanan') {
-      iconData = Icons.receipt_long_rounded;
+      iconData = isOrderArrived
+          ? Icons.check_circle_rounded
+          : Icons.receipt_long_rounded;
       iconBg = const Color(0xFFDCFCE7);
-      iconColor = const Color(0xFF16A34A);
+      iconColor = isOrderArrived
+          ? const Color(0xFF15803D)
+          : const Color(0xFF16A34A);
     } else if (type == 'subscription' || type == 'langganan') {
       iconData = Icons.calendar_month_rounded;
-      iconBg = const Color(0xFFEEF2FF);
-      iconColor = const Color(0xFF4338CA);
+      iconBg = const Color(0xFFF0FDFA);
+      iconColor = const Color(0xFF0F766E);
     } else if (type == 'promo' || type == 'voucher') {
       iconData = Icons.local_offer_rounded;
       iconBg = const Color(0xFFFEF3C7);
@@ -573,9 +616,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEF2FF),
+                          color: const Color(0xFFF0FDFA),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFC7D2FE)),
+                          border: Border.all(color: const Color(0xFF99F6E4)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -583,7 +626,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
                             const Icon(
                               Icons.event_available_rounded,
                               size: 15,
-                              color: Color(0xFF4338CA),
+                              color: Color(0xFF0F766E),
                             ),
                             const SizedBox(width: 6),
                             Flexible(
@@ -593,7 +636,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF4338CA),
+                                  color: const Color(0xFF0F766E),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -602,10 +645,46 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
                           ],
                         ),
                       ),
+                    ] else if (type == 'promo' || type == 'voucher') ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.local_offer_rounded,
+                              size: 15,
+                              color: Color(0xFFB45309),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Promo Voucher • Tap untuk pakai',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFFB45309),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ] else if (type == 'order' ||
                         type == 'pesanan' ||
-                        item['estimated_minutes'] != null ||
-                        item['order_id'] != null) ...[
+                        ((item['estimated_minutes'] != null ||
+                                item['order_id'] != null) &&
+                            !(item['order_id']?.toString().startsWith(
+                                  'VOUCHER-',
+                                ) ??
+                                false))) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -620,14 +699,18 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.receipt_long_rounded,
+                            Icon(
+                              isOrderArrived
+                                  ? Icons.verified_rounded
+                                  : Icons.receipt_long_rounded,
                               size: 15,
-                              color: Color(0xFF16A34A),
+                              color: const Color(0xFF16A34A),
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'Pesanan • Tap untuk detail',
+                              isOrderArrived
+                                  ? 'Pesanan Selesai • Sudah tiba di tujuan'
+                                  : 'Pesanan • Tap untuk detail',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -700,15 +783,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen>
                 ? const Color(0xFF0F5132)
                 : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(22),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF0F5132).withValues(alpha: 0.2),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

@@ -855,13 +855,29 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
           const SizedBox(height: 8),
 
           // Courier note
-          Text(
-            '📌 Instruksi Kurir: Titipkan di resepsionis lobi utama lantai 1',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF475569),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.push_pin_outlined,
+                  size: 13,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  'Instruksi Kurir: Titipkan di resepsionis lobi utama lantai 1',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
 

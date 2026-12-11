@@ -203,7 +203,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 14,
+                    vertical: 16,
                   ),
                   child: _isLoading
                       ? const Padding(
@@ -221,41 +221,46 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                           children: [
                             // 1. Active Package Card
                             _buildActivePackageCard(),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
 
                             // 2. Pilihan Menu Harian Langganan (Siang / Malam)
                             _buildDailyMealSelectionSection(context),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
 
                             // 3. Jadwal Pengantaran Section
                             _buildTodayScheduleSection(),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
 
-                            // 3. Alamat Pengantaran Section
+                            // 4. Alamat Pengantaran Section
                             _buildDeliveryAddressSection(context),
                             const SizedBox(height: 20),
 
-                            // 4. Button: Jadwal & Menu Bulanan
+                            // 5. Button: Jadwal & Menu Bulanan
                             SizedBox(
                               width: double.infinity,
                               height: 48,
-                              child: ElevatedButton(
+                              child: ElevatedButton.icon(
                                 onPressed: () {
                                   Navigator.pushNamed(context, '/jadwal');
                                 },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0F8A50),
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
+                                icon: const Icon(
+                                  Icons.calendar_month_rounded,
+                                  size: 18,
+                                  color: Colors.white,
                                 ),
-                                child: Text(
+                                label: Text(
                                   'Jadwal & Menu Bulanan',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0F8A50),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                               ),
@@ -449,13 +454,13 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isPaused ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: 0.025),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -476,7 +481,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                   color: isPaused
                       ? const Color(0xFFFEF3C7)
                       : const Color(0xFFDCFCE7),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -508,44 +513,87 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
               InkWell(
                 onTap: _togglePause,
                 borderRadius: BorderRadius.circular(8),
-                child: Padding(
+                child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isPaused
+                        ? const Color(0xFFF0FDF4)
+                        : const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isPaused
+                          ? const Color(0xFFBBF7D0)
+                          : const Color(0xFFFDE68A),
+                    ),
                   ),
                   child: Text(
                     isPaused ? 'Lanjutkan' : 'Jeda',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                       color: isPaused
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFFD97706),
+                          ? const Color(0xFF15803D)
+                          : const Color(0xFFB45309),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
           // Title
           Text(
             pkgName,
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 18,
+              fontSize: 17.5,
               fontWeight: FontWeight.w800,
               color: AppColors.textDark,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
 
-          // Subtitle
-          Text(
-            'Slot: $slot • Sisa $remainingPortions/$totalPortions Porsi • $daysRemaining/$totalDays Hari',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12,
-              color: const Color(0xFF64748B),
+          // Structured 3-column metrics strip
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildStatCell(label: 'Sesi', value: slot),
+                  ),
+                  const VerticalDivider(
+                    width: 16,
+                    thickness: 1,
+                    color: Color(0xFFE2E8F0),
+                  ),
+                  Expanded(
+                    child: _buildStatCell(
+                      label: 'Sisa Porsi',
+                      value: '$remainingPortions/$totalPortions',
+                    ),
+                  ),
+                  const VerticalDivider(
+                    width: 16,
+                    thickness: 1,
+                    color: Color(0xFFE2E8F0),
+                  ),
+                  Expanded(
+                    child: _buildStatCell(
+                      label: 'Sisa Hari',
+                      value: '$daysRemaining/$totalDays',
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -590,7 +638,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
               minHeight: 6,
             ),
           ),
-          const SizedBox(height: 12),
+          const Divider(height: 22, color: Color(0xFFF1F5F9)),
 
           // Dates Row
           Row(
@@ -601,6 +649,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                   'Mulai: $startDate',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
                     color: const Color(0xFF64748B),
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -612,6 +661,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                   'Berakhir: $endDate',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
                     color: const Color(0xFF64748B),
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -621,6 +671,72 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStatCell({required String label, required String value}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionTitle({
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+        if (subtitle != null && subtitle.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              color: const Color(0xFF64748B),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -879,55 +995,31 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.lunch_dining_rounded,
-                  color: Color(0xFF0F8A50),
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Menu Langganan ($targetDay)',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textDark,
-                  ),
-                ),
-              ],
-            ),
-            if (_isWeekendWib)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Jadwal Senin',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF475569),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          isPaused
+        _buildSectionTitle(
+          title: 'Menu Langganan ($targetDay)',
+          subtitle: isPaused
               ? 'Langganan sedang dijeda. Pengiriman otomatis berhenti sementara sampai Anda menekan Lanjutkan.'
               : 'Jika tersedia lebih dari 1 menu pada sesi yang sama, pilih sebelum batas checkout atau otomatis dikirim menu Best Seller.',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11.5,
-            color: const Color(0xFF64748B),
-            height: 1.35,
-          ),
+          trailing: _isWeekendWib
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Jadwal Senin',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
+                )
+              : null,
         ),
         const SizedBox(height: 10),
         if (includeLunch) ...[
@@ -983,7 +1075,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isOpen ? const Color(0xFFBBF7D0) : const Color(0xFFE2E8F0),
         ),
@@ -993,28 +1085,39 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: batch == 'Sore/Malam'
-                      ? const Color(0xFFEEF2FF)
-                      : const Color(0xFFDCFCE7),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$title • $scheduleText',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: batch == 'Sore/Malam'
-                        ? const Color(0xFF4338CA)
-                        : const Color(0xFF15803D),
-                  ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: batch == 'Sore/Malam'
+                            ? const Color(0xFFF1F5F9)
+                            : const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '$title • $scheduleText',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: batch == 'Sore/Malam'
+                              ? const Color(0xFF334155)
+                              : const Color(0xFF15803D),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: isPaused
                       ? const Color(0xFFFEF3C7)
@@ -1042,7 +1145,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (displayMeal == null)
             Text(
               'Belum ada menu terjadwal untuk sesi $title hari ini.',
@@ -1051,7 +1154,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                 color: const Color(0xFF64748B),
               ),
             )
-          else
+          else ...[
             Row(
               children: [
                 ClipRRect(
@@ -1110,38 +1213,42 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                     ],
                   ),
                 ),
-                if (hasMultipleChoices && isOpen) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: () => _showMealChoiceSheet(
-                      batch: batch,
-                      sessionTitle: title,
-                      options: meals,
-                      currentSelectedId: chosenMeal?.id,
-                      bestSeller: bestSeller,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFF0F8A50)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Text(
-                      chosenMeal != null ? 'Ganti' : 'Pilih Menu',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F8A50),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
+            if (hasMultipleChoices && isOpen) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 36,
+                child: OutlinedButton(
+                  onPressed: () => _showMealChoiceSheet(
+                    batch: batch,
+                    sessionTitle: title,
+                    options: meals,
+                    currentSelectedId: chosenMeal?.id,
+                    bestSeller: bestSeller,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF0F8A50)),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    chosenMeal != null
+                        ? 'Ganti Pilihan Menu'
+                        : 'Pilih Menu ($title)',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0F8A50),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -1207,46 +1314,32 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.restaurant_rounded,
-                  color: Color(0xFF0F8A50),
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Waktu Pengantaran',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textDark,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        _buildSectionTitle(title: 'Waktu Pengantaran'),
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.access_time_rounded,
-                color: Color(0xFF0F8A50),
-                size: 20,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.access_time_rounded,
+                  color: Color(0xFF0F8A50),
+                  size: 19,
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   timeSlot,
@@ -1276,31 +1369,32 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Alamat Pengantaran',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textDark,
-          ),
-        ),
+        _buildSectionTitle(title: 'Alamat Pengantaran'),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(16),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.location_on_outlined,
-                color: Color(0xFF0F8A50),
-                size: 20,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.location_on_outlined,
+                  color: Color(0xFF0F8A50),
+                  size: 19,
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1311,7 +1405,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                         Text(
                           'Lokasi Pengiriman',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textDark,
                           ),
@@ -1342,7 +1436,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11.5,
                         color: const Color(0xFF64748B),
-                        height: 1.35,
+                        height: 1.4,
                       ),
                     ),
                   ],
