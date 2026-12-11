@@ -480,7 +480,7 @@ class ApiService {
       'category': 'Pengantaran',
       'question': 'Kapan pesanan katering saya akan diantarkan?',
       'answer':
-          'Pesanan makan siang (batas checkout 00:00 - 11:00 WIB) diantarkan pukul 12:00 - 13:00 WIB, sedangkan makan malam (batas checkout 13:00 - 17:00 WIB) diantarkan pukul 18:00 - 19:00 WIB.',
+          'Pesanan makan siang (batas checkout 00:00 - 13:00 WIB) diantarkan pukul 12:00 - 13:00 WIB, sedangkan makan malam (batas checkout 13:00 - 17:00 WIB) diantarkan pukul 18:00 - 19:00 WIB.',
       'is_active': 1,
     },
     {
@@ -504,7 +504,7 @@ class ApiService {
       'category': 'Jadwal & Langganan',
       'question': 'Bagaimana cara kerja menu harian & ubah jadwal langganan?',
       'answer':
-          'Paket langganan otomatis mengirimkan menu sesuai jadwal harian (Makan Siang 12:00-13:00 WIB & Makan Malam 18:00-19:00 WIB). Jika di sesi yang sama terdapat beberapa pilihan menu, Anda dapat memilih menu sebelum batas checkout (11:00 WIB untuk Siang / 17:00 WIB untuk Malam). Jika tidak memilih, sistem otomatis mengirimkan menu Best Seller hari itu. Anda juga bisa menjeda langganan atau mengubah alamat melalui menu Langganan Saya.',
+          'Paket langganan otomatis mengirimkan menu sesuai jadwal harian (Makan Siang 12:00-13:00 WIB & Makan Malam 18:00-19:00 WIB). Jika di sesi yang sama terdapat beberapa pilihan menu, Anda dapat memilih menu sebelum batas checkout (13:00 WIB untuk Siang / 17:00 WIB untuk Malam). Jika tidak memilih, sistem otomatis mengirimkan menu Best Seller hari itu. Anda juga bisa menjeda langganan atau mengubah alamat melalui menu Langganan Saya.',
       'is_active': 1,
     },
   ];
