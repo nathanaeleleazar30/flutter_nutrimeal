@@ -360,21 +360,10 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
   Widget _buildHeroBanner() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F5132), Color(0xFF064E3B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F5132).withValues(alpha: 0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: const Color(0xFF0F3D2E),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
@@ -382,43 +371,20 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF4ADE80),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Katering Sehat Harian',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                Text(
+                  'KATERING SEHAT HARIAN',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: const Color(0xFFA7F3D0),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   'Lebih Praktis dengan\nLangganan',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 16.5,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                     height: 1.25,
@@ -428,29 +394,25 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
                 Text(
                   'Nikmati makanan sehat setiap hari tanpa perlu pesan berulang.',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.85),
-                    height: 1.35,
+                    fontSize: 11.5,
+                    color: const Color(0xFFD1FAE5),
+                    height: 1.4,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          // Clean Food Thumbnail Graphic (No placeholder shapes)
+          // Clean Food Thumbnail Graphic
           Container(
             width: 84,
             height: 84,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.2),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -906,6 +868,13 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
     List<Map<String, dynamic>> packagesList,
     int selectedIndex,
   ) {
+    final menuController = context.watch<NutriMealMenuController>();
+    final hasActiveSub = menuController.hasActiveSubscription;
+    final activeSubName =
+        (menuController.activeSubscription?['package_name'] ??
+                'Paket Langganan')
+            .toString();
+
     final selectedPkg = packagesList[selectedIndex];
     final price = int.tryParse('${selectedPkg['price']}') ?? 350000;
     final priceDisplay = _formatRupiah(price);
@@ -929,52 +898,72 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Left Column Price (Expanded to prevent any RenderFlex overflow)
+              // Left Column Price (or active subscription info)
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Total Paket',
+                      hasActiveSub ? 'Langganan Aktif' : 'Total Paket',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
-                        color: const Color(0xFF64748B),
+                        color: hasActiveSub
+                            ? const Color(0xFF15803D)
+                            : const Color(0xFF64748B),
+                        fontWeight:
+                            hasActiveSub ? FontWeight.w700 : FontWeight.w400,
                       ),
                     ),
-                    RichText(
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: priceDisplay,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.textDark,
+                    if (hasActiveSub)
+                      Text(
+                        activeSubName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textDark,
+                        ),
+                      )
+                    else
+                      RichText(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: priceDisplay,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.textDark,
+                              ),
                             ),
-                          ),
-                          TextSpan(
-                            text: ' $periodDisplay',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
-                              color: const Color(0xFF64748B),
+                            TextSpan(
+                              text: ' $periodDisplay',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                color: const Color(0xFF64748B),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
 
-              // Right Button (Mulai Langganan)
+              // Right Button (Kelola Langganan if already subscribed, else Mulai Langganan)
               SizedBox(
                 height: 46,
                 child: ElevatedButton(
                   onPressed: () {
+                    if (hasActiveSub) {
+                      Navigator.pushNamed(context, '/langganan-saya');
+                      return;
+                    }
                     context
                         .read<NutriMealMenuController>()
                         .setSelectedSubscriptionPackage(selectedPkg);
@@ -999,7 +988,7 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Mulai Langganan',
+                        hasActiveSub ? 'Kelola Langganan' : 'Mulai Langganan',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,

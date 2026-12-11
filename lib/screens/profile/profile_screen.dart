@@ -198,8 +198,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 8),
                           _buildMenuItemRow(
                             icon: Icons.receipt_long_rounded,
-                            iconColor: const Color(0xFF16A34A),
-                            iconBg: const Color(0xFFDCFCE7),
+                            iconColor: const Color(0xFF64748B),
+                            iconBg: const Color(0xFFF1F5F9),
                             title: 'Riwayat Pesanan',
                             subtitle: 'Lacak status & riwayat order Anda',
                             onTap: () {
@@ -224,9 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               );
                             },
                           ),
-                          const SizedBox(height: 10),
-
-                          // Highlighted Langganan Saya Card (Image 3)
+                          const Divider(height: 20, color: Color(0xFFF1F5F9)),
                           _buildHighlightedSubscriptionCard(),
                           const SizedBox(height: 16),
 
@@ -343,31 +341,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                // 1. Soft mint green aura glow
-                Container(
-                  width: 104,
-                  height: 104,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFDCFCE7).withValues(alpha: 0.75),
-                  ),
-                ),
-                // 2. Pure white circular frame + razor-sharp circular avatar
+                // Pure white circular frame + circular avatar (no shadow)
                 Container(
                   width: 92,
                   height: 92,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(
+                      color: const Color(0xFFE2E8F0),
+                      width: 1.5,
+                    ),
                   ),
-                  padding: const EdgeInsets.all(3.5),
+                  padding: const EdgeInsets.all(3),
                   child: ClipOval(
                     child: Container(
                       color: const Color(0xFFF1F5F9),
@@ -570,20 +556,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final pkgName =
         (activeSub?['package_name'] ?? 'Paket Langganan').toString();
 
-    final cardBg = hasSub
-        ? (isPaused ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4))
-        : const Color(0xFFF8FAFC);
-    final borderColor = hasSub
-        ? (isPaused ? const Color(0xFFFDE68A) : const Color(0xFFDCFCE7))
-        : const Color(0xFFE2E8F0);
-    final iconBg = hasSub
-        ? (isPaused ? const Color(0xFFD97706) : const Color(0xFF0F8A50))
-        : const Color(0xFF94A3B8);
-    final accentColor = hasSub
-        ? (isPaused ? const Color(0xFFB45309) : const Color(0xFF0F8A50))
-        : const Color(0xFF64748B);
+    final badgeBg = isPaused
+        ? const Color(0xFFFEF3C7)
+        : const Color(0xFFDCFCE7);
+    final badgeFg = isPaused
+        ? const Color(0xFFB45309)
+        : const Color(0xFF15803D);
 
-    return GestureDetector(
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: () {
         Navigator.push(
           context,
@@ -596,25 +577,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           );
         });
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 1.2),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
             Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: iconBg,
+                color: hasSub ? badgeBg : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 hasSub ? Icons.verified_rounded : Icons.calendar_month_rounded,
-                color: Colors.white,
+                color: hasSub ? badgeFg : const Color(0xFF64748B),
                 size: 20,
               ),
             ),
@@ -629,42 +605,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'Langganan Saya',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.textDark,
                         ),
                       ),
                       if (hasSub) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
+                            horizontal: 7,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: iconBg,
+                            color: badgeBg,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            isPaused ? 'DIJEDA' : 'AKTIF',
+                            isPaused ? 'Dijeda' : 'Aktif',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: badgeFg,
                             ),
                           ),
                         ),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     hasSub ? pkgName : 'Belum ada paket langganan aktif',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: accentColor,
+                      fontWeight: hasSub ? FontWeight.w600 : FontWeight.w400,
+                      color: hasSub ? badgeFg : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -672,7 +648,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             Icon(
               Icons.chevron_right_rounded,
-              color: accentColor,
+              color: hasSub ? badgeFg : const Color(0xFF94A3B8),
               size: 20,
             ),
           ],

@@ -91,26 +91,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
                         // Center Green Icon Badge
                         Container(
-                          width: 88,
-                          height: 88,
+                          width: 80,
+                          height: 80,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryGreen,
+                            color: const Color(0xFFDCFCE7),
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primaryGreen.withValues(
-                                  alpha: 0.35,
-                                ),
-                                blurRadius: 18,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
+                            border: Border.all(
+                              color: const Color(0xFFBBF7D0),
+                              width: 1.5,
+                            ),
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
                             Icons.lock_clock_rounded,
-                            size: 46,
-                            color: Colors.white,
+                            size: 40,
+                            color: Color(0xFF15803D),
                           ),
                         ),
                         const SizedBox(height: 24),

@@ -163,6 +163,13 @@ class NotificationService {
     final accountKey = (customerId ?? '').trim().isNotEmpty
         ? customerId!.trim()
         : 'guest';
+    for (final item in _inMemoryNotifications) {
+      final itemCust = item['customer_id']?.toString().trim() ?? '';
+      if ((itemCust.isEmpty || itemCust == accountKey) &&
+          '${item['id']}' == '$id') {
+        item['is_read'] = true;
+      }
+    }
     final saved = await PreferencesService.instance.getNotificationsForAccount(
       accountKey,
     );
@@ -185,6 +192,12 @@ class NotificationService {
     final accountKey = (customerId ?? '').trim().isNotEmpty
         ? customerId!.trim()
         : 'guest';
+    for (final item in _inMemoryNotifications) {
+      final itemCust = item['customer_id']?.toString().trim() ?? '';
+      if (itemCust.isEmpty || itemCust == accountKey) {
+        item['is_read'] = true;
+      }
+    }
     final saved = await PreferencesService.instance.getNotificationsForAccount(
       accountKey,
     );

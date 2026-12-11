@@ -223,21 +223,10 @@ class _BantuanFaqScreenState extends State<BantuanFaqScreen> {
   Widget _buildHeroBanner() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F5132), Color(0xFF064E3B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F5132).withValues(alpha: 0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: const Color(0xFF0F3D2E),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
@@ -245,43 +234,20 @@ class _BantuanFaqScreenState extends State<BantuanFaqScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF4ADE80),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Bantuan NutriCare 24/7',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                Text(
+                  'PUSAT BANTUAN NUTRIMEAL',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: const Color(0xFFA7F3D0),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
-                  'Ada yang bisa kami bantu seputar menu, sehat & pesananmu?',
+                  'Ada yang bisa kami bantu seputar menu & pesananmu?',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                     height: 1.3,
@@ -289,34 +255,31 @@ class _BantuanFaqScreenState extends State<BantuanFaqScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Tim ahli gizi & CS berdedikasi melayani solusi katering sehatmu.',
+                  'Tim ahli gizi dan layanan pelanggan kami siap menjawab pertanyaan katering sehatmu.',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.85),
-                    height: 1.35,
+                    fontSize: 11.5,
+                    color: const Color(0xFFD1FAE5),
+                    height: 1.4,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          // NutriBot mascot avatar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.asset(
-              'assets/images/nutribot_avatar.png',
-              width: 60,
-              height: 60,
-              errorBuilder: (_, _, _) => Container(
-                width: 60,
-                height: 60,
-                color: const Color(0xFFDCFCE7),
-                child: const Icon(
-                  Icons.smart_toy_rounded,
-                  color: Color(0xFF0F8A50),
-                  size: 32,
-                ),
+          const SizedBox(width: 14),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: const Color(0xFF14532D),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.14),
               ),
+            ),
+            child: const Icon(
+              Icons.support_agent_rounded,
+              color: Color(0xFFDCFCE7),
+              size: 28,
             ),
           ),
         ],

@@ -256,14 +256,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: const Color(0xFFDCFCE7),
-                  border: Border.all(color: const Color(0xFF86EFAC), width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0F8A50).withValues(alpha: 0.15),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  border: Border.all(color: const Color(0xFF86EFAC), width: 2.5),
                 ),
                 padding: const EdgeInsets.all(4),
                 child: ClipOval(
@@ -1044,31 +1037,19 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                // 1. Soft mint green aura glow
-                Container(
-                  width: 110,
-                  height: 110,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFDCFCE7).withValues(alpha: 0.75),
-                  ),
-                ),
-                // 2. Pure white circular frame + razor-sharp circular avatar
+                // Pure white circular frame + razor-sharp circular avatar (no shadow)
                 Container(
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(
+                      color: const Color(0xFFE2E8F0),
+                      width: 1.5,
+                    ),
                   ),
-                  padding: const EdgeInsets.all(3.5),
+                  padding: const EdgeInsets.all(3),
                   child: ClipOval(
                     child: Container(
                       color: const Color(0xFFF1F5F9),

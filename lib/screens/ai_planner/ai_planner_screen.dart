@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -22,13 +23,14 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
   String _formatRupiah(int amount) => formatRupiah(amount);
 
   // Form state
+  final TextEditingController _paxController = TextEditingController(
+    text: '25',
+  );
   final TextEditingController _budgetController = TextEditingController(
     text: '750000',
   );
   final TextEditingController _notesController = TextEditingController();
   String _selectedEventType = 'Rapat Kantor';
-  int _pax = 25;
-  String _selectedTaste = 'Semua';
   final DateTime _selectedDate = DateTime.now().add(const Duration(days: 2));
 
   // AI Generation state
@@ -46,19 +48,17 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
     'Gathering / Arisan',
   ];
 
-  final List<String> _tastePreferences = [
-    'Semua',
-    'Tidak Pedas',
-    'Sedang',
-    'Pedas',
-    'Vegetarian',
-  ];
-
   @override
   void dispose() {
+    _paxController.dispose();
     _budgetController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  int get _parsedPax {
+    final clean = _paxController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(clean) ?? 0;
   }
 
   int get _parsedBudget {
@@ -76,10 +76,11 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
       return;
     }
 
-    if (_pax <= 0) {
+    final pax = _parsedPax;
+    if (pax < 10) {
       CenterFeedbackToast.showError(
         context,
-        message: 'Jumlah porsi peserta minimal 1 orang.',
+        message: 'Jumlah peserta minimal 10 orang.',
       );
       return;
     }
@@ -92,9 +93,8 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
 
     final request = AiPlannerRequest(
       eventType: _selectedEventType,
-      pax: _pax,
+      pax: pax,
       budget: budget,
-      tastePreference: _selectedTaste,
       eventDate: _selectedDate,
       notes: _notesController.text.trim(),
     );
@@ -248,66 +248,52 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F5132), Color(0xFF15803D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF15803D).withValues(alpha: 0.22),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.tune_rounded,
-                  size: 14,
-                  color: Color(0xFFDCFCE7),
+          Row(
+            children: [
+              Container(
+                width: 3,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15803D),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  'Perencana Paket Katering Cerdas',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFFDCFCE7),
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'PERENCANA PAKET KATERING',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: const Color(0xFF15803D),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           Text(
             'Rencanakan Katering Acara Lebih Teratur',
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 16.5,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: Colors.white,
-              height: 1.3,
+              color: AppColors.textDark,
+              height: 1.25,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            'Masukkan jumlah peserta dan anggaran Anda. Sistem kami menyusun pilihan paket menu bergizi seimbang sesuai ketersediaan dapur.',
+            'Masukkan jumlah peserta dan anggaran Anda. Kami susunkan pilihan paket menu bergizi seimbang sesuai ketersediaan dapur.',
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 11.5,
-              color: const Color(0xFFD1FAE5),
-              height: 1.4,
+              fontSize: 12,
+              color: const Color(0xFF475569),
+              height: 1.45,
             ),
           ),
         ],
@@ -397,65 +383,77 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           const SizedBox(height: 16),
 
           // 2. Jumlah Peserta (Pax)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Jumlah Peserta / Porsi',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF64748B),
-                  ),
+          Text(
+            'Jumlah Peserta / Porsi',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _paxController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
+            ),
+            decoration: InputDecoration(
+              suffixText: 'Orang',
+              suffixStyle: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF64748B),
+              ),
+              hintText: 'Contoh: 25 (minimal 10)',
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(
+                  color: _parsedPax < 10
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.remove_rounded, size: 18),
-                      onPressed: _pax > 5
-                          ? () => setState(() => _pax -= 5)
-                          : null,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '$_pax Orang',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textDark,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      onPressed: _pax < 300
-                          ? () => setState(() => _pax += 5)
-                          : null,
-                    ),
-                  ],
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(
+                  color: _parsedPax < 10
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFF16A34A),
+                  width: 1.5,
                 ),
               ),
-            ],
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              _parsedPax < 10
+                  ? 'Minimal pemesanan 10 orang'
+                  : 'Minimal 10 orang, bebas sesuaikan kebutuhan acara',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                color: _parsedPax < 10
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFF64748B),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
           const SizedBox(height: 16),
 
@@ -511,11 +509,11 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           ),
           const SizedBox(height: 6),
           // Estimated budget per pax hint
-          if (_parsedBudget > 0 && _pax > 0)
+          if (_parsedBudget > 0 && _parsedPax > 0)
             Padding(
               padding: const EdgeInsets.only(left: 4),
               child: Text(
-                'Alokasi perkiraan: ${_formatRupiah((_parsedBudget / _pax).round())} / orang',
+                'Alokasi perkiraan: ${_formatRupiah((_parsedBudget / _parsedPax).round())} / orang',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
                   color: const Color(0xFF64748B),
@@ -565,53 +563,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
           ),
           const SizedBox(height: 18),
 
-          // 4. Preferensi Rasa / Diet
-          Text(
-            'Preferensi Rasa & Pantangan',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF64748B),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _tastePreferences.map((taste) {
-              final isSelected = _selectedTaste == taste;
-              return ChoiceChip(
-                showCheckmark: false,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-                label: Text(taste),
-                selected: isSelected,
-                onSelected: (val) {
-                  if (val) setState(() => _selectedTaste = taste);
-                },
-                selectedColor: const Color(0xFFDCFCE7),
-                backgroundColor: const Color(0xFFF1F5F9),
-                labelStyle: GoogleFonts.plusJakartaSans(
-                  fontSize: 11.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? const Color(0xFF15803D)
-                      : const Color(0xFF475569),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: isSelected
-                        ? const Color(0xFF16A34A)
-                        : Colors.transparent,
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 18),
-
-          // 5. Catatan / Request Khusus untuk AI (Opsional)
+          // 4. Catatan / Request Khusus untuk AI (Opsional)
           Text(
             'Catatan / Request Khusus untuk AI (Opsional)',
             style: GoogleFonts.plusJakartaSans(
@@ -880,15 +832,6 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                         : const Color(0xFFE2E8F0),
                     width: isSelected ? 1.5 : 1,
                   ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: pkg.badgeColor.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
-                      : [],
                 ),
                 child: Column(
                   children: [
@@ -964,7 +907,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.stars_rounded,
+                        Icons.restaurant_menu_rounded,
                         size: 14,
                         color: package.badgeColor,
                       ),
@@ -1264,13 +1207,13 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                     if (item.quantity > 1) {
                       setState(() {
                         item.quantity--;
-                        package.recalculate(_parsedBudget, _pax);
+                        package.recalculate(_parsedBudget, _parsedPax);
                       });
                     } else {
                       // Remove item
                       setState(() {
                         package.items.removeAt(idx);
-                        package.recalculate(_parsedBudget, _pax);
+                        package.recalculate(_parsedBudget, _parsedPax);
                       });
                     }
                   },
@@ -1299,7 +1242,7 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
                   onTap: () {
                     setState(() {
                       item.quantity++;
-                      package.recalculate(_parsedBudget, _pax);
+                      package.recalculate(_parsedBudget, _parsedPax);
                     });
                   },
                   borderRadius: BorderRadius.circular(8),
@@ -1365,31 +1308,26 @@ class _AiPlannerScreenState extends State<AiPlannerScreen> {
               ),
             ),
             const SizedBox(width: 14),
-            Flexible(
-              child: ElevatedButton.icon(
-                onPressed: _addCurrentPackageToCart,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF15803D),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+            ElevatedButton.icon(
+              onPressed: _addCurrentPackageToCart,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF15803D),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
                 ),
-                icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Pilih Paket Ini',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+              label: Text(
+                'Pilih Paket Ini',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),

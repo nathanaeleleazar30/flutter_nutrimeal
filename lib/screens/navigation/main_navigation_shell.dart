@@ -24,6 +24,8 @@ class _MainNavigationShellState extends State<MainNavigationShell>
     with WidgetsBindingObserver {
   late int _currentIndex;
   StreamSubscription<Map<String, dynamic>>? _fcmPushSub;
+  Timer? _notificationPollTimer;
+  bool _isRefreshingNotifications = false;
 
   @override
   void initState() {
@@ -34,11 +36,9 @@ class _MainNavigationShellState extends State<MainNavigationShell>
       _,
     ) {
       if (!mounted) return;
-      final auth = context.read<AuthController>();
-      context.read<NutriMealMenuController>().refreshUnreadNotificationCount(
-        auth.customerId,
-      );
+      _refreshNotificationsSafely();
     });
+    _startNotificationPolling();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final auth = context.read<AuthController>();
@@ -54,23 +54,46 @@ class _MainNavigationShellState extends State<MainNavigationShell>
           fallbackPhone: auth.customerPhone,
         );
       }
-      menu.refreshUnreadNotificationCount(auth.customerId);
+      _refreshNotificationsSafely();
     });
+  }
+
+  void _startNotificationPolling() {
+    _notificationPollTimer?.cancel();
+    _notificationPollTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _refreshNotificationsSafely(),
+    );
+  }
+
+  Future<void> _refreshNotificationsSafely() async {
+    if (!mounted || _isRefreshingNotifications) return;
+    _isRefreshingNotifications = true;
+    try {
+      final auth = context.read<AuthController>();
+      await context
+          .read<NutriMealMenuController>()
+          .refreshUnreadNotificationCount(auth.customerId);
+    } finally {
+      _isRefreshingNotifications = false;
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      final auth = context.read<AuthController>();
-      context.read<NutriMealMenuController>().refreshUnreadNotificationCount(
-        auth.customerId,
-      );
+      _startNotificationPolling();
+      _refreshNotificationsSafely();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _notificationPollTimer?.cancel();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _notificationPollTimer?.cancel();
     _fcmPushSub?.cancel();
     super.dispose();
   }
@@ -276,31 +299,21 @@ class _MainNavigationShellState extends State<MainNavigationShell>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Elevated Circular Button with white border & AI Sparkle Icon
+              // Elevated Circular Button with crisp white ring
               Container(
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  gradient: isSelected
-                      ? const LinearGradient(
-                          colors: [Color(0xFF16A34A), Color(0xFF22C55E)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : const LinearGradient(
-                          colors: [Color(0xFF1E6B43), Color(0xFF166534)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                  color: isSelected
+                      ? const Color(0xFF15803D)
+                      : mascotGreen,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 3.5),
                   boxShadow: [
                     BoxShadow(
-                      color:
-                          (isSelected ? const Color(0xFF16A34A) : mascotGreen)
-                              .withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: Colors.black.withValues(alpha: 0.14),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),

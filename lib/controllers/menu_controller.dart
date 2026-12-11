@@ -741,8 +741,105 @@ class NutriMealMenuController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> syncCompletedOrderNotifications(String? customerId) async {
+    final cleanId = (customerId ?? '').trim();
+    if (cleanId.isEmpty) return;
+
+    try {
+      final orders = await ApiService.instance.fetchOrders(customerId: cleanId);
+      final completedOrders = orders.where((o) {
+        final isSub =
+            o['is_subscription'] == true ||
+            o['is_subscription'] == 1 ||
+            (o['package_id'] ?? '').toString().trim().isNotEmpty;
+        if (isSub) return false;
+        final st = (o['status'] ?? '').toString().trim().toLowerCase();
+        return st.contains('selesai') ||
+            st.contains('sampai') ||
+            st.contains('tiba') ||
+            st.contains('completed') ||
+            st.contains('delivered');
+      }).toList();
+      if (completedOrders.isEmpty) return;
+
+      final notifiedCodes = (await _prefsService
+              .getNotifiedCompletedOrdersForAccount(cleanId))
+          .toSet();
+      List<Map<String, dynamic>> remoteNotifs = [];
+      try {
+        remoteNotifs = await ApiService.instance.fetchNotifications(cleanId);
+      } catch (_) {}
+
+      bool updated = false;
+      for (final o in completedOrders) {
+        final orderCode =
+            (o['order_code'] ??
+                    o['order_number'] ??
+                    o['code'] ??
+                    '#ORD-${o['id'] ?? ''}')
+                .toString()
+                .trim();
+        if (orderCode.isEmpty || notifiedCodes.contains(orderCode)) continue;
+
+        final alreadyInRemote = remoteNotifs.any((n) {
+          final text = '${n['title'] ?? ''} ${n['body'] ?? ''}'.toLowerCase();
+          return text.contains(orderCode.toLowerCase()) &&
+              (text.contains('selesai') ||
+                  text.contains('sampai') ||
+                  text.contains('tiba') ||
+                  text.contains('delivered'));
+        });
+        if (alreadyInRemote) {
+          notifiedCodes.add(orderCode);
+          updated = true;
+          continue;
+        }
+
+        String summary = '';
+        final items = o['items'];
+        if (items is List && items.isNotEmpty) {
+          final first = items.first;
+          if (first is Map) {
+            final name =
+                (first['menu_name'] ?? first['name'] ?? '').toString().trim();
+            final qty = first['quantity'] ?? first['qty'] ?? 1;
+            if (name.isNotEmpty) {
+              summary = items.length > 1
+                  ? '${qty}x $name dan lainnya'
+                  : '${qty}x $name';
+            }
+          }
+        }
+        final bodyText = summary.isNotEmpty
+            ? 'Pesanan $summary sudah sampai di tujuan. Selamat menikmati hidangan sehat NutriMeal!'
+            : 'Pesanan Anda sudah sampai di tujuan. Selamat menikmati hidangan sehat NutriMeal!';
+
+        await NotificationService.instance.addOrderNotification(
+          title: 'Pesanan Telah Sampai ($orderCode)',
+          body: bodyText,
+          type: 'pesanan',
+          orderId: orderCode,
+          route: '/riwayat-pesanan',
+          customerId: cleanId,
+        );
+        notifiedCodes.add(orderCode);
+        updated = true;
+      }
+
+      if (updated) {
+        await _prefsService.saveNotifiedCompletedOrdersForAccount(
+          cleanId,
+          notifiedCodes.toList(),
+        );
+      }
+    } catch (_) {}
+  }
+
   Future<void> refreshUnreadNotificationCount(String? customerId) async {
-    await syncNewVoucherNotifications(customerId);
+    await Future.wait([
+      syncNewVoucherNotifications(customerId),
+      syncCompletedOrderNotifications(customerId),
+    ]);
     List<Map<String, dynamic>> remoteList = [];
     try {
       remoteList = await ApiService.instance.fetchNotifications(

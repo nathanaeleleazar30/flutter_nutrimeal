@@ -27,6 +27,7 @@ import 'package:frontend_nutrimeal/screens/bantuan_faq_screen.dart';
 import 'package:frontend_nutrimeal/screens/langganan_saya_screen.dart';
 import 'package:frontend_nutrimeal/screens/langganan_katalog_screen.dart';
 import 'package:frontend_nutrimeal/screens/riwayat_pesanan_screen.dart';
+import 'package:frontend_nutrimeal/screens/ai_planner/ai_planner_screen.dart';
 import 'package:frontend_nutrimeal/widgets/custom_button.dart';
 import 'package:frontend_nutrimeal/widgets/google_sign_in_button.dart';
 
@@ -259,6 +260,39 @@ void main() {
     expect(find.text('Jadwal Katering'), findsOneWidget);
     expect(find.text('Semua'), findsOneWidget);
   });
+
+  testWidgets(
+    '4b. BerandaScreen banner shows active subscription status instead of buy CTA when subscribed',
+    (WidgetTester tester) async {
+      final menuController = NutriMealMenuController();
+      menuController.setActiveSubscription({
+        'id': 'sub-1',
+        'package_name': 'Paket Bulanan Lengkap',
+        'status': 'Aktif',
+        'meal_slot': 'Siang & Malam',
+        'total_days': 30,
+        'days_remaining': 28,
+        'total_portions': 60,
+        'remaining_portions': 56,
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthController()),
+            ChangeNotifierProvider.value(value: menuController),
+          ],
+          child: const MaterialApp(home: BerandaScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('LANGGANAN AKTIF'), findsOneWidget);
+      expect(find.text('Paket Bulanan Lengkap'), findsOneWidget);
+      expect(find.text('Kelola'), findsOneWidget);
+      expect(find.text('HEMAT S.D 25%'), findsNothing);
+    },
+  );
 
   testWidgets('5. Renders GaleriMenuScreen and MenuDetailScreen', (
     WidgetTester tester,
@@ -595,6 +629,28 @@ void main() {
                   'is_read': false,
                   'created_at': '2026-12-11T09:00:00Z',
                 },
+                {
+                  'id': 102,
+                  'title': 'Voucher Baru: Hemat 20%',
+                  'body': 'Gunakan kode HEMAT20 untuk potongan spesial!',
+                  'type': 'promo',
+                  'order_id': 'VOUCHER-HEMAT20',
+                  'estimated_minutes': 30,
+                  'route': '/voucher-promo',
+                  'is_read': false,
+                  'created_at': '2026-12-11T09:01:00Z',
+                },
+                {
+                  'id': 103,
+                  'title': 'Pesanan Telah Sampai (#ORD-202)',
+                  'body':
+                      'Pesanan 1x Opor Ayam sudah sampai di tujuan. Selamat menikmati hidangan sehat NutriMeal!',
+                  'type': 'pesanan',
+                  'order_id': '#ORD-202',
+                  'route': '/riwayat-pesanan',
+                  'is_read': false,
+                  'created_at': '2026-12-11T09:05:00Z',
+                },
               ],
             ),
           ),
@@ -608,6 +664,72 @@ void main() {
         findsOneWidget,
       );
       expect(find.byIcon(Icons.receipt_long_rounded), findsWidgets);
+      expect(find.text('Pesanan • Tap untuk detail'), findsOneWidget);
+      expect(find.text('Promo Voucher • Tap untuk pakai'), findsOneWidget);
+      expect(find.text('Pesanan Telah Sampai (#ORD-202)'), findsOneWidget);
+      expect(
+        find.text('Pesanan Selesai • Sudah tiba di tujuan'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  test(
+    'buildRealtimeCateringSchedules always orders Makan Siang before Makan Malam',
+    () {
+      final menu = NutriMealMenuController();
+      final dinnerFirst = [
+        const MenuItem(
+          id: 'd-1',
+          name: 'Seblak',
+          category: 'Pedas',
+          price: 18000,
+          calories: 420,
+          description: 'Seblak malam',
+          imageUrl: '',
+          schedule: 'Setiap Hari Senin - Jumat',
+          deliveryTime: '18:00 - 19:00 WIB',
+          tags: ['Pedas'],
+          nutrition: NutritionInfo(
+            calories: 420,
+            protein: '15g',
+            fat: '14g',
+            carbs: '55g',
+          ),
+          availability: MealAvailability(
+            canOrderNow: true,
+            session: 'Makan Malam',
+          ),
+        ),
+        const MenuItem(
+          id: 'l-1',
+          name: 'Opor Ayam',
+          category: 'Ayam',
+          price: 20000,
+          calories: 451,
+          description: 'Opor siang',
+          imageUrl: '',
+          schedule: 'Setiap Hari Senin - Jumat',
+          deliveryTime: '12:00 - 13:00 WIB',
+          tags: ['Ayam'],
+          nutrition: NutritionInfo(
+            calories: 451,
+            protein: '23g',
+            fat: '33g',
+            carbs: '12g',
+          ),
+          availability: MealAvailability(
+            canOrderNow: true,
+            session: 'Makan Siang',
+          ),
+        ),
+      ];
+
+      final schedules = buildRealtimeCateringSchedules(dynamicMeals: dinnerFirst);
+      expect(schedules.first.meals.length, 2);
+      expect(schedules.first.meals[0].slotType, 'Makan Siang');
+      expect(schedules.first.meals[1].slotType, 'Makan Malam');
+      expect(menu.cateringSchedules.length, 5);
     },
   );
 
@@ -631,9 +753,15 @@ void main() {
                   'payment_status': 'Lunas',
                   'total_price': 45000,
                   'delivery_schedule': 'Makan Siang • 12:00 - 13:00 WIB',
+                  'delivery_address': 'Jl. Veteran No. 12, Malang',
+                  'shipping_fee': 4000,
                   'created_at': '2026-12-11T09:00:00Z',
                   'items': [
-                    {'menu_name': 'Grilled Chicken Salad', 'quantity': 1},
+                    {
+                      'menu_name': 'Grilled Chicken Salad',
+                      'quantity': 1,
+                      'unit_price': 41000,
+                    },
                   ],
                 },
               ],
@@ -645,9 +773,119 @@ void main() {
 
       expect(find.text('Riwayat Pesanan'), findsOneWidget);
       expect(find.text('#ORD-MANUAL-99'), findsOneWidget);
-      expect(find.text('Diproses'), findsOneWidget);
+      expect(find.text('Diproses'), findsWidgets);
       expect(find.text('1x Grilled Chicken Salad'), findsOneWidget);
       expect(find.text('Rp 45.000'), findsOneWidget);
+
+      await tester.tap(find.text('#ORD-MANUAL-99'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rincian Pesanan'), findsOneWidget);
+      expect(find.text('Pesanan Sedang Diproses'), findsOneWidget);
+      expect(find.text('Dibuat'), findsNothing);
+      expect(find.text('Alamat Pengiriman'), findsOneWidget);
+      expect(find.text('Jl. Veteran No. 12, Malang'), findsOneWidget);
+      expect(find.text('NutriMeal Kitchen'), findsOneWidget);
+      expect(find.text('Rincian Pembayaran'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Salin'), 200);
+      expect(find.text('Salin'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'RiwayatPesananScreen separates food orders vs subscription orders and renders Rincian Langganan',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthController()),
+            ChangeNotifierProvider(create: (_) => NutriMealMenuController()),
+          ],
+          child: MaterialApp(
+            home: RiwayatPesananScreen(
+              customerIdOverride: 'cust-123',
+              fetchOrdersOverride: (_) async => [
+                {
+                  'id': 99,
+                  'order_code': '#ORD-FOOD-99',
+                  'status': 'Diproses',
+                  'total_price': 25000,
+                  'created_at': '2026-12-11T09:00:00Z',
+                  'items': [
+                    {'menu_name': 'Opor Ayam', 'quantity': 1},
+                  ],
+                },
+                {
+                  'id': 100,
+                  'order_code': '#ORD-SUB-100',
+                  'package_id': 'pkg-bulanan',
+                  'package_name': 'Paket Bulanan Lengkap',
+                  'status': 'Selesai',
+                  'payment_status': 'Lunas',
+                  'total_price': 750000,
+                  'delivery_schedule': 'Mulai Senin, 12:00 WIB',
+                  'created_at': '2026-12-07T10:07:00Z',
+                },
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+      expect(find.text('PESANAN MENU'), findsOneWidget);
+      expect(find.text('LANGGANAN'), findsOneWidget);
+      expect(find.text('Langganan'), findsOneWidget);
+
+      // Filter only Langganan
+      await tester.tap(find.text('Langganan').first);
+      await tester.pumpAndSettle();
+      expect(find.text('#ORD-SUB-100'), findsOneWidget);
+      expect(find.text('#ORD-FOOD-99'), findsNothing);
+
+      // Open subscription detail
+      await tester.tap(find.text('#ORD-SUB-100'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rincian Langganan'), findsOneWidget);
+      expect(find.text('Paket Langganan Selesai'), findsOneWidget);
+      expect(find.text('Paket Langganan Katering'), findsOneWidget);
+      expect(find.text('Kelola Langganan'), findsOneWidget);
+      expect(find.text('NutriMeal Kitchen'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'AiPlannerScreen allows free pax input with min 10 and removes Preferensi Rasa',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthController()),
+            ChangeNotifierProvider(create: (_) => NutriMealMenuController()),
+          ],
+          child: const MaterialApp(
+            home: AiPlannerScreen(showBackButton: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Preferensi Rasa & Pantangan'), findsNothing);
+      expect(find.text('Jumlah Peserta / Porsi'), findsOneWidget);
+
+      final paxField = find.byType(TextField).first;
+      await tester.enterText(paxField, '5');
+      await tester.pump();
+      expect(find.text('Minimal pemesanan 10 orang'), findsOneWidget);
+
+      await tester.enterText(paxField, '500');
+      await tester.pump();
+      expect(
+        find.text('Minimal 10 orang, bebas sesuaikan kebutuhan acara'),
+        findsOneWidget,
+      );
     },
   );
 }
