@@ -490,7 +490,7 @@ class _LanggananKatalogScreenState extends State<LanggananKatalogScreen> {
           const SizedBox(height: 8),
           Text(
             '• Pengiriman otomatis setiap hari sesuai kuota porsi & sesi paket (contoh: 60 Porsi / 30 Hari = Siang 12:00-13:00 WIB & Malam 18:00-19:00 WIB).\n'
-            '• Jika ada beberapa pilihan menu di sesi yang sama, Anda dapat memilih menu sebelum batas waktu (11:00 WIB Siang / 17:00 WIB Malam).\n'
+            '• Jika ada beberapa pilihan menu di sesi yang sama, Anda dapat memilih menu sebelum batas waktu (13:00 WIB Siang / 17:00 WIB Malam).\n'
             '• Bila tidak memilih hingga batas waktu, sistem otomatis mengirimkan menu Best Seller hari itu.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,

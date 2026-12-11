@@ -713,22 +713,22 @@ void main() {
     );
 
     test(
-      'CheckoutSlotsResponse.fallbackFromWibNow enforces 00:00-11:00 & 13:00-17:00 WIB',
+      'CheckoutSlotsResponse.fallbackFromWibNow enforces 00:00-13:00 & 13:00-17:00 WIB',
       () {
-        // 11:00 WIB == 04:00 UTC (Lunch OPEN, Delivery 12:00 - 13:00 WIB)
-        final at1100 = CheckoutSlotsResponse.fallbackFromWibNow(
-          nowUtc: DateTime.utc(2026, 12, 7, 4, 0),
+        // 13:00 WIB == 06:00 UTC (Lunch OPEN, Delivery 12:00 - 13:00 WIB)
+        final at1300 = CheckoutSlotsResponse.fallbackFromWibNow(
+          nowUtc: DateTime.utc(2026, 12, 7, 6, 0),
         );
-        final lunch1100 = at1100.findByBatch('Pagi/Siang')!;
-        expect(lunch1100.isOpen, isTrue);
-        expect(lunch1100.cutoffWindow, '00:00–11:00 WIB');
-        expect(lunch1100.deliverySchedule, '12:00 - 13:00 WIB');
+        final lunch1300 = at1300.findByBatch('Pagi/Siang')!;
+        expect(lunch1300.isOpen, isTrue);
+        expect(lunch1300.cutoffWindow, '00:00–13:00 WIB');
+        expect(lunch1300.deliverySchedule, '12:00 - 13:00 WIB');
 
-        // 11:01 WIB == 04:01 UTC (Lunch CLOSED)
-        final at1101 = CheckoutSlotsResponse.fallbackFromWibNow(
-          nowUtc: DateTime.utc(2026, 12, 7, 4, 1),
+        // 13:01 WIB == 06:01 UTC (Lunch CLOSED)
+        final at1301 = CheckoutSlotsResponse.fallbackFromWibNow(
+          nowUtc: DateTime.utc(2026, 12, 7, 6, 1),
         );
-        expect(at1101.findByBatch('Pagi/Siang')?.isOpen, isFalse);
+        expect(at1301.findByBatch('Pagi/Siang')?.isOpen, isFalse);
 
         // 17:00 WIB == 10:00 UTC (Dinner OPEN, Delivery 18:00 - 19:00 WIB)
         final at1700 = CheckoutSlotsResponse.fallbackFromWibNow(

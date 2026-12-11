@@ -295,7 +295,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           _isCheckoutWindowClosed = true;
           _prepareError =
               slots.message ??
-              'Checkout sedang tutup saat ini. Makan Siang buka 00:00–11:00 WIB & Makan Malam buka 13:00–17:00 WIB.';
+              'Checkout sedang tutup saat ini. Makan Siang buka 00:00–13:00 WIB & Makan Malam buka 13:00–17:00 WIB.';
         });
         return;
       }

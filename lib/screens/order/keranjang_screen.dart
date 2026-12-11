@@ -1614,7 +1614,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     } else if (!canProceed) {
       disabledNotice =
           _checkoutSlots.message ??
-          'Checkout tutup saat ini. Tersedia: Makan Siang 00:00–11:00 WIB & Makan Malam 13:00–17:00 WIB';
+          'Checkout tutup saat ini. Tersedia: Makan Siang 00:00–13:00 WIB & Makan Malam 13:00–17:00 WIB';
     }
 
     return Container(
