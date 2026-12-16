@@ -156,24 +156,128 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
+  Future<void> _showPermissionSettingsDialog({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          title,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await openAppSettings();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F8A50),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Buka Pengaturan',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPermissionSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF1E293B),
+        ),
+      );
+  }
+
+  Future<bool> _ensureMediaPermission(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final cameraStatus = await Permission.camera.request();
+      if (cameraStatus.isGranted) return true;
+      if (cameraStatus.isPermanentlyDenied) {
+        await _showPermissionSettingsDialog(
+          title: 'Izin Kamera Diperlukan',
+          message:
+              'Izin kamera ditolak permanen. Buka Pengaturan aplikasi untuk mengaktifkan akses kamera.',
+        );
+        return false;
+      }
+      _showPermissionSnackBar(
+        'Izin kamera diperlukan untuk mengambil foto profil.',
+      );
+      return false;
+    }
+
+    // Galeri: coba Permission.photos (Android 13+ / iOS), fallback Permission.storage (Android <= 12)
+    final photosStatus = await Permission.photos.request();
+    if (photosStatus.isGranted || photosStatus.isLimited) return true;
+
+    PermissionStatus? storageStatus;
+    if (Platform.isAndroid) {
+      storageStatus = await Permission.storage.request();
+      if (storageStatus.isGranted) return true;
+    }
+
+    if (photosStatus.isPermanentlyDenied ||
+        (storageStatus != null && storageStatus.isPermanentlyDenied)) {
+      await _showPermissionSettingsDialog(
+        title: 'Izin Galeri Diperlukan',
+        message:
+            'Izin akses foto/galeri ditolak permanen. Buka Pengaturan aplikasi untuk mengaktifkannya.',
+      );
+      return false;
+    }
+
+    _showPermissionSnackBar(
+      'Izin akses galeri/foto diperlukan untuk memilih foto profil.',
+    );
+    return false;
+  }
+
   Future<void> _pickAndUploadImage(ImageSource source) async {
     try {
-      // 1. Minta izin akses kamera jika mengambil foto langsung dari Kamera
-      if (source == ImageSource.camera) {
-        final cameraStatus = await Permission.camera.request();
-        if (cameraStatus.isPermanentlyDenied) {
-          _showErrorToast(
-            'Izin kamera ditolak permanen. Buka pengaturan aplikasi untuk mengaktifkan izin.',
-          );
-          await openAppSettings();
-          return;
-        } else if (!cameraStatus.isGranted) {
-          _showErrorToast(
-            'Izin kamera diperlukan untuk mengambil foto profil.',
-          );
-          return;
-        }
-      }
+      final granted = await _ensureMediaPermission(source);
+      if (!granted || !mounted) return;
 
       final picker = ImagePicker();
       final XFile? pickedFile = await picker.pickImage(

@@ -1,11 +1,16 @@
 import '../../core/constants/api_config.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/menu_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/widgets/center_feedback_toast.dart';
 import '../../data/local/preferences/preferences_service.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/main_top_bar.dart';
 import '../address_screen.dart';
 import '../bantuan_faq_screen.dart';
@@ -23,12 +28,15 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen>
+    with WidgetsBindingObserver {
   bool _notificationsEnabled = true;
+  bool _isUpdatingNotification = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadSettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -40,12 +48,171 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadSettings();
+    }
+  }
+
   Future<void> _loadSettings() async {
-    final enabled = await PreferencesService.instance.isNotificationEnabled();
+    final prefEnabled = await PreferencesService.instance
+        .isNotificationEnabled();
+    bool osGranted = true;
+    if (!kIsWeb) {
+      try {
+        final status = await Permission.notification.status;
+        osGranted = status.isGranted || status.isProvisional;
+      } catch (_) {
+        // Fallback untuk platform non-mobile / unit test tanpa plugin channel
+        osGranted = true;
+      }
+    }
+    final effectiveEnabled = prefEnabled && osGranted;
     if (mounted) {
       setState(() {
-        _notificationsEnabled = enabled;
+        _notificationsEnabled = effectiveEnabled;
       });
+    }
+  }
+
+  Future<void> _showOpenNotificationSettingsDialog() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Izin Notifikasi Diperlukan',
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
+        ),
+        content: Text(
+          'Izin notifikasi ditolak secara permanen di perangkat Anda. Aktifkan izin notifikasi melalui Pengaturan agar Anda menerima info pesanan & promo.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Nanti',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await openAppSettings();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F8A50),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Buka Pengaturan',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleNotificationToggle(bool targetValue) async {
+    if (_isUpdatingNotification) return;
+    _isUpdatingNotification = true;
+    final auth = context.read<AuthController>();
+    final customerId = auth.customerId;
+
+    try {
+      if (targetValue) {
+        PermissionStatus osStatus = PermissionStatus.granted;
+        if (!kIsWeb) {
+          try {
+            osStatus = await Permission.notification.request();
+          } catch (_) {
+            osStatus = PermissionStatus.granted;
+          }
+        }
+
+        final fcmSettings = await NotificationService.instance
+            .requestPermission();
+
+        if (!mounted) return;
+
+        if (osStatus.isPermanentlyDenied) {
+          setState(() => _notificationsEnabled = false);
+          await PreferencesService.instance.setNotificationEnabled(false);
+          await _showOpenNotificationSettingsDialog();
+          return;
+        }
+
+        final fcmDenied =
+            fcmSettings != null &&
+            fcmSettings.authorizationStatus == AuthorizationStatus.denied;
+        if ((!osStatus.isGranted && !osStatus.isProvisional) || fcmDenied) {
+          setState(() => _notificationsEnabled = false);
+          await PreferencesService.instance.setNotificationEnabled(false);
+          if (!mounted) return;
+          CenterFeedbackToast.showError(
+            context,
+            message:
+                'Izin notifikasi ditolak. Aktifkan izin untuk menerima info pesanan & promo.',
+          );
+          return;
+        }
+
+        final token = await NotificationService.instance.getFcmToken();
+        await NotificationService.instance.sendTokenToBackend(
+          token,
+          customerId: customerId,
+          enabled: true,
+        );
+        await PreferencesService.instance.setNotificationEnabled(true);
+        if (!mounted) return;
+        setState(() => _notificationsEnabled = true);
+        CenterFeedbackToast.showSuccess(
+          context,
+          message: 'Notifikasi diaktifkan.',
+        );
+      } else {
+        setState(() => _notificationsEnabled = false);
+        await PreferencesService.instance.setNotificationEnabled(false);
+        await NotificationService.instance.sendTokenToBackend(
+          null,
+          customerId: customerId,
+          enabled: false,
+        );
+        if (!mounted) return;
+        CenterFeedbackToast.showSuccess(
+          context,
+          message: 'Notifikasi dimatikan.',
+        );
+      }
+    } finally {
+      _isUpdatingNotification = false;
     }
   }
 
@@ -707,10 +874,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               activeTrackColor: const Color(0xFF0F8A50),
               inactiveThumbColor: Colors.white,
               inactiveTrackColor: const Color(0xFFCBD5E1),
-              onChanged: (val) {
-                setState(() => _notificationsEnabled = val);
-                PreferencesService.instance.setNotificationEnabled(val);
-              },
+              onChanged: _isUpdatingNotification
+                  ? null
+                  : (val) => _handleNotificationToggle(val),
             ),
           ),
         ],
