@@ -332,7 +332,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
     int optionCount = 1,
     bool hasActiveSubscription = false,
   }) {
-    final cutoffHint = isLunch ? '11:00 WIB' : '17:00 WIB';
+    final cutoffHint = isLunch ? '13:00 WIB' : '17:00 WIB';
     final deliveryRange = isLunch ? '12:00 – 13:00 WIB' : '18:00 – 19:00 WIB';
     final showSubHint = hasActiveSubscription && optionCount > 1;
     return Column(

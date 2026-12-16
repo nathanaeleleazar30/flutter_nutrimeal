@@ -1051,7 +1051,7 @@ class _LanggananSayaScreenState extends State<LanggananSayaScreen> {
     final slot = _checkoutSlots.findByBatch(batch);
     final isOpen = (slot?.isOpen ?? false) && !_isWeekendWib && !isPaused;
     final cutoffText = slot?.cutoffWindow ??
-        (batch == 'Sore/Malam' ? '13:00–17:00 WIB' : '00:00–11:00 WIB');
+        (batch == 'Sore/Malam' ? '13:00–17:00 WIB' : '00:00–13:00 WIB');
     final scheduleText = slot?.deliverySchedule ??
         (batch == 'Sore/Malam' ? '18:00 - 19:00 WIB' : '12:00 - 13:00 WIB');
 
