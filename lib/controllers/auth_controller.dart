@@ -332,10 +332,11 @@ class AuthController extends ChangeNotifier {
         );
       }
 
-      // Sinkronkan token FCM ke backend untuk push notification
+      // Sinkronkan token FCM ke backend untuk push notification sesuai preferensi user
       NotificationService.instance.sendTokenToBackend(
         NotificationService.instance.fcmToken,
         customerId: _customerId,
+        respectPreference: true,
       );
 
       if (kDebugMode)
@@ -536,10 +537,11 @@ class AuthController extends ChangeNotifier {
         );
       }
 
-      // Sinkronkan token FCM ke backend untuk push notification
+      // Sinkronkan token FCM ke backend untuk push notification sesuai preferensi user
       NotificationService.instance.sendTokenToBackend(
         NotificationService.instance.fcmToken,
         customerId: _customerId,
+        respectPreference: true,
       );
 
       _isLoading = false;

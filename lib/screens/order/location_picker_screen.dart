@@ -98,6 +98,69 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     super.dispose();
   }
 
+  Future<void> _showLocationActionDialog({
+    required String title,
+    required String message,
+    required String actionLabel,
+    required Future<void> Function() onAction,
+  }) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          title,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await onAction();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F8A50),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // GPS REALTIME LOCATION
   // ---------------------------------------------------------------------------
@@ -106,10 +169,48 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        if (!silent && mounted) {
-          _showToast('GPS / Layanan lokasi belum aktif di perangkat Anda.');
+        if (mounted) {
+          setState(() => _isLoadingGps = false);
+          if (!silent) {
+            await _showLocationActionDialog(
+              title: 'GPS Belum Aktif',
+              message:
+                  'Layanan lokasi (GPS) di perangkat Anda belum aktif. Buka pengaturan lokasi untuk mengaktifkannya.',
+              actionLabel: 'Buka Pengaturan Lokasi',
+              onAction: () async {
+                await Geolocator.openLocationSettings();
+              },
+            );
+          }
         }
-        setState(() => _isLoadingGps = false);
+        return;
+      }
+
+      final permStatus = await Permission.locationWhenInUse.request();
+      if (permStatus.isPermanentlyDenied) {
+        if (mounted) {
+          setState(() => _isLoadingGps = false);
+          if (!silent) {
+            await _showLocationActionDialog(
+              title: 'Izin Lokasi Diperlukan',
+              message:
+                  'Izin lokasi ditolak permanen. Buka Pengaturan aplikasi untuk mengaktifkan akses lokasi.',
+              actionLabel: 'Buka Pengaturan',
+              onAction: () async {
+                await openAppSettings();
+              },
+            );
+          }
+        }
+        return;
+      }
+      if (!permStatus.isGranted) {
+        if (mounted) {
+          setState(() => _isLoadingGps = false);
+          if (!silent) {
+            _showToast('Izin akses lokasi ditolak.');
+          }
+        }
         return;
       }
 
@@ -126,13 +227,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       }
 
       if (permission == LocationPermission.deniedForever) {
-        if (!silent && mounted) {
-          _showToast(
-            'Izin lokasi ditolak permanen. Buka pengaturan untuk mengizinkan.',
-          );
-          await openAppSettings();
+        if (mounted) {
+          setState(() => _isLoadingGps = false);
+          if (!silent) {
+            await _showLocationActionDialog(
+              title: 'Izin Lokasi Diperlukan',
+              message:
+                  'Izin lokasi ditolak permanen. Buka Pengaturan aplikasi untuk mengaktifkan akses lokasi.',
+              actionLabel: 'Buka Pengaturan',
+              onAction: () async {
+                await openAppSettings();
+              },
+            );
+          }
         }
-        setState(() => _isLoadingGps = false);
         return;
       }
 

@@ -12,10 +12,12 @@ import '../data/local/secure/secure_storage_service.dart';
 
 /// Top-level background message handler wajib untuk FCM saat aplikasi di background / terminated
 @pragma('vm:entry-point')
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Pastikan Firebase sudah diinisialisasi di isolate background
   try {
-    await Firebase.initializeApp();
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
   } catch (_) {}
   if (kDebugMode) {
     print('[FCM Background] 📩 Pesan diterima: ${message.messageId}');
@@ -311,7 +313,7 @@ class NotificationService {
 
       // Daftarkan background handler
       FirebaseMessaging.onBackgroundMessage(
-        _firebaseMessagingBackgroundHandler,
+        firebaseMessagingBackgroundHandler,
       );
 
       // Setup presentasi notifikasi saat foreground di iOS
@@ -324,18 +326,22 @@ class NotificationService {
       // Ambil FCM Token
       await _fetchFcmToken(messaging);
 
-      // Dengarkan refresh token
-      messaging.onTokenRefresh.listen((newToken) {
+      // Dengarkan refresh token — kirim ke backend otomatis selama user login & toggle notifikasi aktif
+      messaging.onTokenRefresh.listen((newToken) async {
         _fcmToken = newToken;
         fcmTokenNotifier.value = newToken;
         if (kDebugMode) {
           print('[NotificationService] 🔄 FCM Token diperbarui: $newToken');
         }
-        sendTokenToBackend(newToken);
+        final isEnabled = await PreferencesService.instance
+            .isNotificationEnabled();
+        if (isEnabled) {
+          await sendTokenToBackend(newToken, enabled: true);
+        }
       });
 
       // Listener 1: Foreground Message (Aplikasi sedang dibuka)
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
         if (kDebugMode) {
           print(
             '[NotificationService] 📩 Pesan Foreground diterima: ${message.notification?.title ?? message.data['title']}',
@@ -349,7 +355,11 @@ class NotificationService {
           'route':
               message.data['route'] ?? message.data['screen'] ?? '/notifikasi',
         });
-        _showForegroundNotification(message);
+        final isEnabled = await PreferencesService.instance
+            .isNotificationEnabled();
+        if (isEnabled) {
+          await _showForegroundNotification(message);
+        }
       });
 
       // Listener 2: Notifikasi di-tap dari status background
@@ -398,10 +408,19 @@ class NotificationService {
     }
   }
 
-  /// Request izin sistem untuk menampilkan notifikasi
+  /// Request izin sistem untuk menampilkan notifikasi via Firebase Messaging
   Future<NotificationSettings?> requestPermission() async {
     try {
-      if (!_isFirebaseReady) return null;
+      if (!_isFirebaseReady) {
+        try {
+          if (Firebase.apps.isEmpty) {
+            await Firebase.initializeApp();
+          }
+          _isFirebaseReady = true;
+        } catch (_) {
+          return null;
+        }
+      }
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission(
         alert: true,
@@ -426,7 +445,30 @@ class NotificationService {
     }
   }
 
-  /// Mengambil FCM Token dari perangkat
+  /// Ambil FCM Token aktif saat ini secara eksplisit
+  Future<String?> getFcmToken() async {
+    try {
+      if (!_isFirebaseReady) {
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp();
+        }
+        _isFirebaseReady = true;
+      }
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        _fcmToken = token;
+        fcmTokenNotifier.value = token;
+      }
+      return token ?? _fcmToken;
+    } catch (e) {
+      if (kDebugMode) {
+        print('[NotificationService] Gagal mengambil FCM Token: $e');
+      }
+      return _fcmToken;
+    }
+  }
+
+  /// Mengambil FCM Token dari perangkat saat inisialisasi
   Future<String?> _fetchFcmToken(FirebaseMessaging messaging) async {
     try {
       final token = await messaging.getToken();
@@ -438,7 +480,11 @@ class NotificationService {
         print(token);
         print('========================================================');
       }
-      sendTokenToBackend(token);
+      final isEnabled = await PreferencesService.instance
+          .isNotificationEnabled();
+      if (isEnabled) {
+        await sendTokenToBackend(token, enabled: true);
+      }
       return token;
     } catch (e) {
       if (kDebugMode) {
@@ -448,14 +494,32 @@ class NotificationService {
     }
   }
 
-  /// Mengirimkan FCM Token ke backend server agar server dapat mengirim push notification
-  Future<bool> sendTokenToBackend(String? token, {String? customerId}) async {
-    final activeToken = token ?? _fcmToken;
-    if (activeToken == null || activeToken.isEmpty) return false;
-
+  /// Mengirimkan FCM Token & status toggle notifikasi ke backend (`POST /api/customers/fcm-token`)
+  Future<bool> sendTokenToBackend(
+    String? token, {
+    String? customerId,
+    bool enabled = true,
+    bool respectPreference = false,
+  }) async {
     try {
+      bool effectiveEnabled = enabled;
+      if (respectPreference) {
+        effectiveEnabled = await PreferencesService.instance
+            .isNotificationEnabled();
+      }
+
+      String? activeToken = token ?? _fcmToken;
+      if (effectiveEnabled && (activeToken == null || activeToken.isEmpty)) {
+        activeToken = await getFcmToken();
+      }
+      if (effectiveEnabled && (activeToken == null || activeToken.isEmpty)) {
+        return false;
+      }
+
       final creds = await SecureStorageService.instance.getUserCredentials();
-      final targetCustomerId = customerId ?? creds['userId'];
+      final targetCustomerId = (customerId ?? '').trim().isNotEmpty
+          ? customerId!.trim()
+          : creds['userId'];
 
       if (targetCustomerId == null || targetCustomerId.isEmpty) {
         if (kDebugMode) {
@@ -467,9 +531,9 @@ class NotificationService {
       }
 
       final payload = jsonEncode({
-        'customerId': targetCustomerId,
-        'email': creds['email'],
-        'fcmToken': activeToken,
+        'customer_id': targetCustomerId,
+        'fcm_token': effectiveEnabled ? activeToken : null,
+        'enabled': effectiveEnabled,
       });
 
       for (final urlStr in ApiConfig.candidateFcmTokenUrls) {
@@ -483,10 +547,10 @@ class NotificationService {
               )
               .timeout(const Duration(seconds: 4));
 
-          if (response.statusCode == 200) {
+          if (response.statusCode == 200 || response.statusCode == 201) {
             if (kDebugMode) {
               print(
-                '[NotificationService] ✅ FCM token berhasil disinkronkan ke backend: $urlStr',
+                '[NotificationService] ✅ FCM token (enabled=$effectiveEnabled) berhasil disinkronkan ke backend: $urlStr',
               );
             }
             return true;
