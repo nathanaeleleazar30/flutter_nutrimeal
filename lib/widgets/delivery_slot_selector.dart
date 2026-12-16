@@ -159,7 +159,7 @@ class DeliverySlotSelector extends StatelessWidget {
                   Expanded(
                     child: Text(
                       slotsResponse.message ??
-                          'Semua sesi checkout sedang tutup. Makan Siang buka 00:00–11:00 WIB & Makan Malam buka 13:00–17:00 WIB.',
+                          'Semua sesi checkout sedang tutup. Makan Siang buka 00:00–13:00 WIB & Makan Malam buka 13:00–17:00 WIB.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
